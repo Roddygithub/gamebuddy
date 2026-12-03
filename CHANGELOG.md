@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.2 — 2026-12-03
+
+- **No image sources of any form**: reference-style model images (`![alt][ref]`
+  with `[ref]: file:///dev/zero`) now lose their source like inline ones, and
+  every document built from model markdown refuses to resolve a resource at
+  all — whatever still slips through renders as its alt text, never as a read.
+- **The capture confirmation stays text**: `gamebuddy capture` prints the
+  window title through the same display filter as every other foreign string,
+  so an OSC sequence inside a title cannot drive the terminal.
+
 ## 0.7.1 — 2026-11-22
 
 - **No image sources in answers**: model markdown images are replaced by their alt
