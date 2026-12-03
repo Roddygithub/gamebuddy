@@ -378,7 +378,7 @@ def main(argv: list[str] | None = None) -> int:
                 max_bytes=cfg.capture.max_bytes,
             )
         )
-        print(f"captured '{target.title}' → {args.out}")
+        print(f"captured '{display_text(target.title)}' → {args.out}")
         return 0
     if cmd == "doctor":
         return doctor()

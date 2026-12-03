@@ -37,3 +37,32 @@ def test_cli_without_widget_running(capsys):
     assert main(["config", "path"]) == 0
     assert "config.toml" in capsys.readouterr().out
     assert main(["hyprland-config", "--syntax", "legacy"]) == 0
+
+
+def test_capture_confirmation_prints_a_tamed_title(capsys, tmp_path, monkeypatch):
+    # A window title is foreign text: an OSC sequence inside it would drive the
+    # terminal the moment the confirmation prints it raw.
+    import io
+
+    from PIL import Image
+
+    from gamebuddy.capture import Rect, WindowInfo
+
+    class _Backend:
+        def list_windows(self):
+            return [WindowInfo("0x1", "Game \x1b]0;owned\x07title", "game", Rect(0, 0, 32, 32))]
+
+        def capture(self, _window):
+            png = io.BytesIO()
+            Image.new("RGB", (32, 32), (1, 2, 3)).save(png, "PNG")
+            return png.getvalue()
+
+    monkeypatch.setattr("gamebuddy.capture.get_backend", lambda _name: _Backend())
+    out = tmp_path / "shot.jpg"
+
+    assert main(["capture", "--out", str(out)]) == 0
+    printed = capsys.readouterr().out
+    # display_text strips the control bytes; the payload stays as inert text.
+    assert "\x1b" not in printed and "\x07" not in printed
+    assert "Game" in printed
+    assert out.exists()

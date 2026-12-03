@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from PySide6.QtCore import QPoint, Qt, QTimer, Signal
+from PySide6.QtCore import QPoint, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QAction, QGuiApplication, QRegion, QTextDocument
 from PySide6.QtWidgets import (
     QFrame,
@@ -51,26 +51,42 @@ def _budget(text: str, limit: int = BUBBLE_LIMIT) -> str:
 
 
 # An image reference makes Qt resolve its URL while the bubble renders, and a
-# model answer may name a local device (`![x](file:///dev/zero)`): that read is
-# unbounded and needs no click. Images are replaced by their alt text before
-# Qt's markdown importer sees a source at all.
+# model answer may name a local device (`![x](file:///dev/zero)`, inline or
+# reference-style): that read is unbounded and needs no click. Images are
+# replaced by their alt text before Qt's markdown importer sees a source, and
+# the document itself answers no resource load whatever still slips through.
 _MD_IMAGE = re.compile(r"!\[([^\]]*)\]\([^)]*\)")
+_MD_IMAGE_REF = re.compile(r"!\[([^\]]*)\]\[[^\]]*\]")
 _HTML_IMAGE = re.compile(r"<img\b[^>]*>", re.IGNORECASE)
 
 
 def _text_only(markdown: str) -> str:
     """Markdown with every image source dropped, keeping its alt text."""
-    return _HTML_IMAGE.sub("", _MD_IMAGE.sub(r"\1", markdown))
+    return _HTML_IMAGE.sub("", _MD_IMAGE.sub(r"\1", _MD_IMAGE_REF.sub(r"\1", markdown)))
+
+
+class _TextOnlyDocument(QTextDocument):
+    """A document that never resolves a URL to bytes, a file or the network.
+
+    The regexes above cover the forms the model emits today; this is the
+    boundary anything else would have to cross. A resource load is where Qt
+    touches the disk or the network for a model-controlled URL, so it is
+    answered with nothing: a missing image renders as its alt text, never as
+    a read.
+    """
+
+    def loadResource(self, resource_type: int, url: QUrl):  # noqa: N802
+        return None
 
 
 def _plain(markdown: str) -> str:
-    doc = QTextDocument()
+    doc = _TextOnlyDocument()
     doc.setMarkdown(_budget(_text_only(markdown)))
     return doc.toPlainText()
 
 
 def md_to_html(markdown: str) -> str:
-    doc = QTextDocument()
+    doc = _TextOnlyDocument()
     doc.setMarkdown(_budget(_text_only(markdown)))
     html = _HTML_IMAGE.sub("", doc.toHtml())
     # A model answer may carry any link; only web links are worth opening.

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QTextDocument
 from PySide6.QtWidgets import QApplication
 
 from gamebuddy.i18n import Translator
+from gamebuddy.ui import widget as widget_module
 from gamebuddy.ui.widget import BUBBLE_LIMIT, FEED_BUBBLES, PIN_LINES, BuddyWidget, md_to_html
 
 
@@ -43,6 +45,30 @@ def test_model_images_never_reach_qt():
     assert "<img" not in html.lower()
     assert "look" in html
     assert "zero" in html  # alt text survives
+
+
+def test_reference_style_images_never_reach_qt(qapp):
+    # A definition does not match the inline pattern: `![alt][ref]` plus
+    # `[ref]: file:///dev/zero` must still lose the source, keep the alt text.
+    html = md_to_html("look ![zero][r] now\n\n[r]: file:///dev/zero")
+    assert "dev/zero" not in html
+    assert "<img" not in html.lower()
+    assert "look" in html
+    assert "zero" in html  # alt text survives
+    caption = widget_module._plain("![zero][r]\n\n[r]: file:///dev/zero")
+    assert "zero" in caption and "file:" not in caption
+
+
+def test_model_documents_never_resolve_a_resource(qapp):
+    # The boundary itself: whatever the regexes miss cannot make Qt read a
+    # local device, because the document answers no resource load at all.
+    url = QUrl("file:///dev/zero")
+    doc = widget_module._TextOnlyDocument()
+    doc.setMarkdown("![zero][r]\n\n[r]: file:///dev/zero")
+    image = QTextDocument.ResourceType.ImageResource
+    assert doc.loadResource(image, url) is None
+    assert doc.loadResource(image, QUrl("https://example.com/a.png")) is None
+    assert doc.resource(image, url) in (None, "")
 
 
 def test_images_in_pinned_content_are_dropped_too(widget):
