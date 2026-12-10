@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.3 — 2026-12-10
+
+- **The bar's Start no longer kills a healthy session**: the engine is launched
+  detached and only its readiness wait is bounded. Previously the GUI itself ran
+  under a 15-second timeout, so a normal session ended mid-use.
+- **Updates are bound to an immutable commit**: the release tag is peeled to its
+  commit SHA at check time, that exact object is fetched and checked out, and the
+  checkout is verified before `install.sh` runs. A moved or replaced tag can no
+  longer swap the installed code.
+- **The build enforces the dependency lock**: `install.sh` stops instead of
+  resolving floating requirements when the interpreter does not match the lock,
+  and installs the hashed `requirements-build.lock` before building with
+  `--no-build-isolation`. `GAMEBUDDY_ALLOW_UNLOCKED=1` is the explicit opt-out.
+
 ## 0.7.2 — 2026-12-03
 
 - **No image sources of any form**: reference-style model images (`![alt][ref]`

@@ -24,8 +24,12 @@ from gamebuddy.paths import cache_dir, data_dir
 
 REPO = "Roddygithub/gamebuddy"
 RELEASES_API = f"https://api.github.com/repos/{REPO}/releases/latest"
+TAGS_API = f"https://api.github.com/repos/{REPO}/tags"
+GIT_REF_API = f"https://api.github.com/repos/{REPO}/git/ref/tags"
+GIT_TAG_API = f"https://api.github.com/repos/{REPO}/git/tags"
 GIT_URL = f"https://github.com/{REPO}.git"
 CHECK_INTERVAL_S = 24 * 3600
+COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 
 
 class UpdateError(RuntimeError):
@@ -38,17 +42,29 @@ def parse_version(text: str) -> tuple[int, ...]:
 
 
 def fetch_latest(timeout: float = 6.0) -> dict:
-    """Return {'tag', 'version', 'url', 'notes'} for the latest GitHub release."""
+    """Return {'tag', 'version', 'url', 'notes', 'commit'} for the latest release.
+
+    ``commit`` is the immutable SHA the tag resolves to at check time. The
+    updater fetches and checks out that commit, so moving or replacing a tag
+    cannot swap the code that gets installed.
+    """
     headers = {"Accept": "application/vnd.github+json", "User-Agent": f"gamebuddy/{__version__}"}
     resp = httpx.get(RELEASES_API, headers=headers, timeout=timeout, follow_redirects=True)
     if resp.status_code == 404:  # no release yet → fall back to tags
-        tags_resp = httpx.get(f"https://api.github.com/repos/{REPO}/tags", headers=headers, timeout=timeout)
+        tags_resp = httpx.get(TAGS_API, headers=headers, timeout=timeout, follow_redirects=True)
         tags_resp.raise_for_status()
         tags = tags_resp.json()
         if not tags:
             raise UpdateError("no releases or tags")
         tag = tags[0]["name"]
-        return {"tag": tag, "version": tag.lstrip("v"), "url": f"https://github.com/{REPO}", "notes": ""}
+        commit = (tags[0].get("commit") or {}).get("sha", "")
+        return {
+            "tag": tag,
+            "version": tag.lstrip("v"),
+            "url": f"https://github.com/{REPO}",
+            "notes": "",
+            "commit": commit,
+        }
     resp.raise_for_status()
     data = resp.json()
     tag = data["tag_name"]
@@ -57,7 +73,33 @@ def fetch_latest(timeout: float = 6.0) -> dict:
         "version": tag.lstrip("v"),
         "url": data.get("html_url", f"https://github.com/{REPO}/releases"),
         "notes": data.get("body") or "",
+        "commit": _resolve_commit(tag, headers, timeout),
     }
+
+
+def _resolve_commit(tag: str, headers: dict, timeout: float) -> str:
+    """Peel a tag down to its commit SHA (annotated tags included).
+
+    Returns "" when the API cannot answer; ``run_update`` then refuses to
+    install anything rather than fall back to the mutable tag name.
+    """
+    try:
+        ref = httpx.get(f"{GIT_REF_API}/{tag}", headers=headers, timeout=timeout, follow_redirects=True)
+        ref.raise_for_status()
+        obj = ref.json().get("object") or {}
+        if obj.get("type") == "commit" and obj.get("sha"):
+            return str(obj["sha"])
+        if obj.get("type") == "tag" and obj.get("sha"):
+            peeled = httpx.get(
+                f"{GIT_TAG_API}/{obj['sha']}", headers=headers, timeout=timeout, follow_redirects=True
+            )
+            peeled.raise_for_status()
+            target = peeled.json().get("object") or {}
+            if target.get("type") == "commit" and target.get("sha"):
+                return str(target["sha"])
+    except (httpx.HTTPError, ValueError):
+        return ""
+    return ""
 
 
 def _cache_file() -> Path:
@@ -84,6 +126,7 @@ def check_for_update(force: bool = False, fetch=None) -> dict:
         "installed": __version__,
         "latest": latest["version"],
         "tag": latest["tag"],
+        "commit": latest.get("commit", ""),
         "url": latest["url"],
         "available": parse_version(latest["version"]) > parse_version(__version__),
         "checked_at": now,
@@ -106,14 +149,20 @@ def source_dir() -> Path:
     return data_dir() / "src"
 
 
-def _git(*args: str, cwd: Path) -> None:
+def _git(*args: str, cwd: Path) -> str:
     proc = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise UpdateError(f"git {args[0]} failed: {proc.stderr.strip()[-300:]}")
+    return proc.stdout
 
 
 def run_update(only_if_available: bool = False, quiet: bool = False, log=print) -> int:
-    """Fetch the latest tag into the source dir, re-run install.sh, restart the widget."""
+    """Install the release's authenticated commit, re-run install.sh, restart the widget.
+
+    The update is bound to the commit SHA resolved from the release at check
+    time, never to a mutable tag name. The checkout is verified before any
+    installer runs.
+    """
     if not shutil.which("git"):
         raise UpdateError("git is required for updates (pacman -S git)")
     info = check_for_update(force=True)
@@ -123,6 +172,9 @@ def run_update(only_if_available: bool = False, quiet: bool = False, log=print) 
         if only_if_available:
             return 0
     tag = info["tag"]
+    commit = info.get("commit", "")
+    if not COMMIT_RE.match(commit):
+        raise UpdateError(f"cannot verify an immutable commit for {tag}; refusing an unauthenticated update")
     src = source_dir()
     if not (src / ".git").exists():  # .git is a file in a linked worktree
         src.parent.mkdir(parents=True, exist_ok=True)
@@ -130,16 +182,25 @@ def run_update(only_if_available: bool = False, quiet: bool = False, log=print) 
             raise UpdateError(f"refusing to replace non-git source directory: {src}")
         log(f"cloning {GIT_URL} → {src}")
         _git("clone", "--quiet", GIT_URL, str(src), cwd=src.parent)
-    log(f"fetching {tag}")
-    _git("fetch", "--quiet", "--tags", "--force", "origin", cwd=src)
-    _git("checkout", "--quiet", "--detach", f"refs/tags/{tag}", cwd=src)
+    log(f"fetching {tag} ({commit[:12]})")
+    try:
+        # Fetch the exact object, so a moved tag cannot redirect the update.
+        _git("fetch", "--quiet", "--force", "origin", commit, cwd=src)
+    except UpdateError:
+        # Some servers refuse direct SHA fetches; take the tags, then still
+        # check out and verify the authenticated commit below.
+        _git("fetch", "--quiet", "--tags", "--force", "origin", cwd=src)
+    _git("checkout", "--quiet", "--detach", commit, cwd=src)
+    head = _git("rev-parse", "HEAD", cwd=src).strip()
+    if head != commit:
+        raise UpdateError(f"checkout mismatch for {tag}: HEAD {head[:12]} != {commit[:12]}")
     log("running install.sh")
     env = {**os.environ, "GAMEBUDDY_UPDATING": "1"}
     proc = subprocess.run(["bash", str(src / "install.sh")], cwd=src, env=env, check=False)
     if proc.returncode != 0:
         raise UpdateError(f"install.sh exited with {proc.returncode}")
     _restart_widget(log)
-    log(f"updated to {tag}")
+    log(f"updated to {tag} ({commit[:12]})")
     return 0
 
 

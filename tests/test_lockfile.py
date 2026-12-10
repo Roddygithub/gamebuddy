@@ -40,3 +40,12 @@ def test_lock_has_no_unhashed_requirement():
             assert "==" in line
     text = LOCK.read_text()
     assert text.count("--hash=sha256:") > 50
+
+
+def test_build_backend_is_exactly_pinned_and_locked():
+    build = tomllib.loads((ROOT / "pyproject.toml").read_text())["build-system"]["requires"]
+    build_lock = (ROOT / "requirements-build.lock").read_text()
+    for spec in build:
+        assert re.fullmatch(r"[A-Za-z0-9_.\-]+==[0-9][0-9A-Za-z.\-]*", spec), spec
+        assert spec in build_lock, f"{spec} missing from requirements-build.lock"
+    assert build_lock.count("--hash=sha256:") >= len(build)

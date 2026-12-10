@@ -1,0 +1,6 @@
+# Build backend pins. Regenerate with:
+#   uv pip compile --generate-hashes requirements-build.in -o requirements-build.lock
+# install.sh installs this lock with --require-hashes and builds the project
+# with --no-build-isolation, so the build cannot resolve floating requirements.
+setuptools==84.2.1
+wheel==0.48.0

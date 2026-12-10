@@ -107,21 +107,39 @@ fi
 # ---- virtualenv ------------------------------------------------------------
 mkdir -p "$PREFIX" "$BIN"
 # requirements.lock pins every production dependency with its hashes for the
-# supported target (Arch x86_64, Python $LOCK_PYTHON). Elsewhere we still
-# resolve from pyproject.toml and say so, rather than silently ignoring hashes.
+# supported target (Arch x86_64, Python $LOCK_PYTHON), and
+# requirements-build.lock pins the build backend the same way. When the lock
+# cannot be used we stop: resolving floating requirements at install time is
+# exactly what the lock exists to prevent. GAMEBUDDY_ALLOW_UNLOCKED=1 is the
+# deliberate, documented opt-out.
 LOCK="$SRC_DIR/requirements.lock"
+BUILD_LOCK="$SRC_DIR/requirements-build.lock"
 LOCK_PYTHON=3.14
 python_version=$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')
-use_lock=no
-if [ -f "$LOCK" ] && [ "$python_version" = "$LOCK_PYTHON" ]; then use_lock=yes; fi
+if [ -f "$LOCK" ] && [ "$python_version" = "$LOCK_PYTHON" ]; then
+  use_lock=yes
+else
+  use_lock=no
+  if [ "${GAMEBUDDY_ALLOW_UNLOCKED:-0}" != "1" ]; then
+    warn "requirements.lock targets Python $LOCK_PYTHON, but this interpreter is $python_version."
+    warn "Refusing to install with floating (unhashed) requirements."
+    warn "Use Python $LOCK_PYTHON (uv python install $LOCK_PYTHON) or set GAMEBUDDY_ALLOW_UNLOCKED=1 to opt out deliberately."
+    exit 1
+  fi
+  warn "GAMEBUDDY_ALLOW_UNLOCKED=1: resolving from pyproject.toml without the lock"
+fi
 if command -v uv >/dev/null && uv --version >/dev/null 2>&1; then
   say "preparing venv with uv"
   if [ ! -x "$VENV/bin/python" ]; then uv venv --quiet "$VENV"; fi
   if [ "$use_lock" = yes ]; then
     uv pip install --quiet --python "$VENV/bin/python" --require-hashes -r "$LOCK"
-    uv pip install --quiet --python "$VENV/bin/python" --no-deps "$SRC_DIR"
+    build_flags=()
+    if [ -f "$BUILD_LOCK" ]; then
+      uv pip install --quiet --python "$VENV/bin/python" --require-hashes -r "$BUILD_LOCK"
+      build_flags+=(--no-build-isolation)
+    fi
+    uv pip install --quiet --python "$VENV/bin/python" --no-deps "${build_flags[@]}" "$SRC_DIR"
   else
-    warn "requirements.lock targets Python $LOCK_PYTHON; resolving from pyproject.toml"
     uv pip install --quiet --python "$VENV/bin/python" "$SRC_DIR[local]"
   fi
 else
@@ -129,9 +147,13 @@ else
   python3 -m venv "$VENV"
   if [ "$use_lock" = yes ]; then
     "$VENV/bin/pip" install --quiet --require-hashes -r "$LOCK"
-    "$VENV/bin/pip" install --quiet --no-deps "$SRC_DIR"
+    build_flags=()
+    if [ -f "$BUILD_LOCK" ]; then
+      "$VENV/bin/pip" install --quiet --require-hashes -r "$BUILD_LOCK"
+      build_flags+=(--no-build-isolation)
+    fi
+    "$VENV/bin/pip" install --quiet --no-deps "${build_flags[@]}" "$SRC_DIR"
   else
-    warn "requirements.lock targets Python $LOCK_PYTHON; resolving from pyproject.toml"
     "$VENV/bin/pip" install --quiet --upgrade pip
     "$VENV/bin/pip" install --quiet "$SRC_DIR[local]"
   fi

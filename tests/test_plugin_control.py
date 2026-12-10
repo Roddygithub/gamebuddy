@@ -35,6 +35,50 @@ def test_plugin_missing_engine_and_running_engine(tmp_path):
     assert run("unsupported").returncode == 2
 
 
+def test_install_refuses_unlocked_dependencies(tmp_path):
+    """A build that cannot use the lock stops instead of resolving floating deps."""
+    root = Path(__file__).parents[1]
+    stub = tmp_path / "bin"
+    stub.mkdir()
+    # Python that does not match the lock; a package manager whose "installed"
+    # probes succeed so the test never tries to install anything.
+    py = stub / "python3"
+    py.write_text(
+        "#!/bin/sh\n"
+        'if [ "$1" = "-c" ] || [ "$1" = "-V" ]; then echo 3.10; exit 0; fi\n'
+        'exec /usr/bin/python3 "$@"\n'
+    )
+    pacman = stub / "pacman"
+    pacman.write_text("#!/bin/sh\nexit 0\n")
+    py.chmod(0o755)
+    pacman.chmod(0o755)
+    env = {
+        **os.environ,
+        "HOME": str(tmp_path),
+        "XDG_DATA_HOME": str(tmp_path / "data"),
+        "PATH": f"{stub}:/usr/bin:/bin",
+    }
+    env.pop("GAMEBUDDY_ALLOW_UNLOCKED", None)
+    result = subprocess.run(["/bin/bash", str(root / "install.sh")], env=env, capture_output=True, text=True)
+    assert result.returncode == 1, result.stderr
+    assert "Refusing to install with floating" in result.stderr
+
+
+def test_install_enforces_the_hashed_build_lock():
+    text = CONTROL.parent.joinpath("install.sh").read_text()
+    assert '--require-hashes -r "$BUILD_LOCK"' in text
+    assert "--no-build-isolation" in text
+    assert "GAMEBUDDY_ALLOW_UNLOCKED" in text
+
+
+def test_start_detaches_the_engine_instead_of_timing_out_the_session():
+    text = CONTROL.read_text()
+    start = text.split("  start)", 1)[1].split("  show|", 1)[0]
+    assert "setsid" in start and "nohup" in start
+    assert "readiness" in text
+    assert 'timeout --kill-after=2 "$start_deadline" "$engine"' not in text
+
+
 def test_uninstall_removes_only_own_includes_and_keeps_user_data(tmp_path):
     root = Path(__file__).parents[1]
     home = tmp_path / "home"

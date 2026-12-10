@@ -79,7 +79,12 @@ PyAV version is constrained for faster-whisper.
 packages. Everything else is user-owned: a venv, command link, desktop entry,
 symbolic icon, systemd user units and compositor snippets. It backs up existing
 compositor files it changes, adds a GameBuddy include if needed, reloads the
-compositor, and enables a daily update-check timer. The widget autostart service
+compositor, and enables a daily update-check timer. Dependencies come from
+`requirements.lock` and `requirements-build.lock`, both installed with hashes;
+the project is built with `--no-build-isolation` against the pinned build backend.
+If the interpreter does not match the lock's target (Python 3.14) the installer
+stops instead of resolving floating requirements — use the matching Python, or set
+`GAMEBUDDY_ALLOW_UNLOCKED=1` to opt out deliberately. The widget autostart service
 is installed but not enabled. The default update policy is notification only;
 `general.auto_update = "off"` disables checks. Removing the plugin alone leaves
 the standalone app, configuration, database and user services in place.

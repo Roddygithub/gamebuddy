@@ -3,7 +3,8 @@
 #
 # The bar polls this script, so every engine call gets an absolute deadline and
 # a capped answer: a wedged widget or a child that refuses to die can hold the
-# bar for seconds, never forever.
+# bar for seconds, never forever. Starting the engine is the exception: it is
+# launched detached, and only its readiness wait is bounded.
 set -eu
 
 deadline=6 # seconds for a status/control round trip
@@ -55,7 +56,23 @@ case "${1:-status}" in
     if bounded "$deadline" status | grep -q '"ok":true'; then
       bounded "$deadline" show >/dev/null
     else
-      timeout --kill-after=2 "$start_deadline" "$engine" >/dev/null 2>&1 || true
+      # Launch the engine detached. The deadline below bounds readiness only:
+      # running the GUI itself under timeout killed a healthy session after
+      # 15 seconds even though it had started correctly.
+      if command -v setsid >/dev/null 2>&1; then
+        setsid "$engine" >/dev/null 2>&1 &
+      else
+        nohup "$engine" >/dev/null 2>&1 &
+      fi
+      waited=0
+      while [ "$waited" -lt "$start_deadline" ]; do
+        if bounded "$deadline" status | grep -q '"ok":true'; then
+          bounded "$deadline" show >/dev/null
+          exit 0
+        fi
+        sleep 1
+        waited=$((waited + 1))
+      done
     fi
     ;;
   show|hide|toggle|ptt|select-window|ai-settings|settings)
