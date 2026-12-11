@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -156,12 +157,42 @@ def _git(*args: str, cwd: Path) -> str:
     return proc.stdout
 
 
+def _fresh_checkout(src: Path, commit: str) -> Path:
+    """Materialize the exact commit in a throwaway worktree.
+
+    A detached checkout in the working tree keeps uncommitted modifications, so
+    the installer could run bytes that are not part of the authenticated commit.
+    Building a worktree from the object itself avoids that: local edits cannot
+    reach ``install.sh`` or its build inputs.
+    """
+    root = Path(tempfile.mkdtemp(prefix="gamebuddy-update-"))
+    worktree = root / "src"
+    try:
+        _git("worktree", "add", "--quiet", "--detach", str(worktree), commit, cwd=src)
+    except UpdateError:
+        shutil.rmtree(root, ignore_errors=True)
+        raise
+    return worktree
+
+
+def _discard_checkout(src: Path, worktree: Path) -> None:
+    """Remove the throwaway worktree, or just its files if git cannot."""
+    root = worktree.parent
+    try:
+        _git("worktree", "remove", "--force", str(worktree), cwd=src)
+    except UpdateError:
+        subprocess.run(["git", "worktree", "prune"], cwd=src, capture_output=True, check=False)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
 def run_update(only_if_available: bool = False, quiet: bool = False, log=print) -> int:
     """Install the release's authenticated commit, re-run install.sh, restart the widget.
 
     The update is bound to the commit SHA resolved from the release at check
-    time, never to a mutable tag name. The checkout is verified before any
-    installer runs.
+    time, never to a mutable tag name. The installer and its build inputs come
+    from a fresh throwaway worktree of that exact object, never the working
+    tree, so uncommitted local edits cannot be executed.
     """
     if not shutil.which("git"):
         raise UpdateError("git is required for updates (pacman -S git)")
@@ -188,17 +219,31 @@ def run_update(only_if_available: bool = False, quiet: bool = False, log=print) 
         _git("fetch", "--quiet", "--force", "origin", commit, cwd=src)
     except UpdateError:
         # Some servers refuse direct SHA fetches; take the tags, then still
-        # check out and verify the authenticated commit below.
+        # verify the authenticated commit below.
         _git("fetch", "--quiet", "--tags", "--force", "origin", cwd=src)
-    _git("checkout", "--quiet", "--detach", commit, cwd=src)
-    head = _git("rev-parse", "HEAD", cwd=src).strip()
-    if head != commit:
-        raise UpdateError(f"checkout mismatch for {tag}: HEAD {head[:12]} != {commit[:12]}")
-    log("running install.sh")
-    env = {**os.environ, "GAMEBUDDY_UPDATING": "1"}
-    proc = subprocess.run(["bash", str(src / "install.sh")], cwd=src, env=env, check=False)
-    if proc.returncode != 0:
-        raise UpdateError(f"install.sh exited with {proc.returncode}")
+
+    # A detached checkout keeps uncommitted working-tree changes, so install
+    # from a throwaway worktree materialized from the verified object instead.
+    worktree = _fresh_checkout(src, commit)
+    try:
+        head = _git("rev-parse", "HEAD", cwd=worktree).strip()
+        if head != commit:
+            raise UpdateError(f"checkout mismatch for {tag}: HEAD {head[:12]} != {commit[:12]}")
+        log("running install.sh")
+        env = {**os.environ, "GAMEBUDDY_UPDATING": "1"}
+        proc = subprocess.run(["bash", str(worktree / "install.sh")], cwd=worktree, env=env, check=False)
+        if proc.returncode != 0:
+            raise UpdateError(f"install.sh exited with {proc.returncode}")
+    finally:
+        _discard_checkout(src, worktree)
+    # install.sh records the directory it ran from, which is thrown away with
+    # the worktree; keep the canonical checkout as the next fetch source.
+    try:
+        marker = data_dir() / "source_dir"
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text(f"{src}\n")
+    except OSError:
+        pass
     _restart_widget(log)
     log(f"updated to {tag} ({commit[:12]})")
     return 0

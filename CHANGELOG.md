@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.4 — 2026-12-11
+
+- **Updates run from a fresh checkout of the verified commit**: a detached
+  checkout keeps uncommitted working-tree changes, so the installer could
+  otherwise execute bytes outside the authenticated commit. The verified object
+  is materialized in a throwaway worktree, `install.sh` and its build inputs run
+  from there, and the worktree is removed afterwards. The canonical checkout
+  stays the fetch source for the next update.
+
 ## 0.7.3 — 2026-12-10
 
 - **The bar's Start no longer kills a healthy session**: the engine is launched

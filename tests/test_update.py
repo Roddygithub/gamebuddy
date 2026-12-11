@@ -79,9 +79,10 @@ def test_run_update_flow(monkeypatch, tmp_path):
     assert ("git", "clone") in [(c[0], c[1]) for c in calls]
     assert "restart" in calls
     assert any(c[0] == "install" and c[1].endswith("install.sh") for c in calls if isinstance(c, tuple))
-    # The fetched ref and checked-out object are the authenticated commit, never the mutable tag.
+    # The fetched ref and the fresh worktree are pinned to the authenticated
+    # commit, never the mutable tag.
     assert ("git", "fetch", COMMIT) in calls
-    assert ("git", "checkout", COMMIT) in calls
+    assert ("git", "worktree", COMMIT) in calls
 
 
 def test_run_update_refuses_unverified_commit(monkeypatch, tmp_path):
@@ -149,6 +150,62 @@ def test_update_recognizes_worktree(monkeypatch, tmp_path):
     monkeypatch.setattr(update, "_restart_widget", lambda log: None)
     monkeypatch.setattr(update.subprocess, "run", lambda *a, **kw: type("Proc", (), {"returncode": 0})())
     assert update.run_update(log=lambda *_: None) == 0
-    assert [c[0] for c in calls] == ["fetch", "checkout", "rev-parse"]
+    assert [c[0] for c in calls[:3]] == ["fetch", "worktree", "rev-parse"]
     assert calls[0][-1] == COMMIT
     assert calls[1][-1] == COMMIT
+    # The throwaway worktree is removed once install.sh has run.
+    assert calls[3][0] == "worktree" and calls[3][1] == "remove"
+
+
+def test_run_update_installs_from_fresh_checkout(monkeypatch, tmp_path):
+    """A dirty working tree must never reach install.sh.
+
+    The installer and its build inputs come from a throwaway worktree of the
+    exact verified commit, so uncommitted local edits cannot be executed.
+    """
+    source = tmp_path / "src"
+    (source / ".git").mkdir(parents=True)
+    (source / "install.sh").write_text("echo local edit")
+    (source / "tracked.py").write_text("local edit")
+
+    monkeypatch.setattr(update, "fetch_latest", _fake_latest("99.0.0"))
+    monkeypatch.setattr(update.shutil, "which", lambda name: "/usr/bin/git")
+    monkeypatch.setattr(update, "source_dir", lambda: source)
+    monkeypatch.setattr(update, "_restart_widget", lambda log=print: None)
+
+    worktrees = []
+
+    def fake_git(*args, cwd):
+        if args[0] == "worktree" and args[1] == "add":
+            path = update.Path(args[-2])
+            path.mkdir(parents=True)
+            (path / "install.sh").write_text("#!/bin/sh\n")
+            worktrees.append(path)
+        if args[0] == "rev-parse":
+            return COMMIT + "\n"
+        return ""
+
+    monkeypatch.setattr(update, "_git", fake_git)
+
+    installed = []
+
+    class Proc:
+        returncode = 0
+
+    def fake_run(argv, **kwargs):
+        installed.append((update.Path(argv[-1]), update.Path(kwargs["cwd"])))
+        return Proc()
+
+    monkeypatch.setattr(update.subprocess, "run", fake_run)
+    assert update.run_update(log=lambda *_: None) == 0
+
+    assert worktrees, "the updater must materialize a fresh checkout"
+    assert installed, "install.sh must run"
+    for script, cwd in installed:
+        assert script.name == "install.sh"
+        assert cwd == worktrees[0], "the installer must run from the fresh worktree"
+        assert cwd != source, "the installer must never run from the working tree"
+    # install.sh records the directory it ran from; the canonical checkout is
+    # restored so the next update fetches into the same clone.
+    marker = update.data_dir() / "source_dir"
+    assert marker.read_text().strip() == str(source)
