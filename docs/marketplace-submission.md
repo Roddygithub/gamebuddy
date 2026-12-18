@@ -1,3 +1,8 @@
+# Original marketplace submission notes
+
+This file preserves the initial listing submission copy. For the current published
+version and verification status, see [OMARCHY-PLUGIN.md](OMARCHY-PLUGIN.md).
+
 ### Repository URL
 
 https://github.com/Roddygithub/gamebuddy

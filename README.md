@@ -1,24 +1,29 @@
 # GameBuddy
 
-<p align="center"><strong>Voice-first AI gaming companion for Linux</strong><br>
-Stay in your game, talk to Buddy. A voice-first AI companion widget for Wayland, Hyprland and Omarchy.</p>
+<p align="center"><strong>Your voice-first AI companion for Linux games</strong><br>
+Ask a question, get help from the game window you choose, and keep your next move in view.<br>
+Buddy advises. You stay in control.<br>
+Built for Omarchy, Hyprland and Linux desktops.</p>
 
 <p align="center">
   <a href="https://github.com/Roddygithub/gamebuddy/actions/workflows/ci.yml"><img src="https://github.com/Roddygithub/gamebuddy/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/Roddygithub/gamebuddy/releases/latest"><img src="https://img.shields.io/github/v/release/Roddygithub/gamebuddy?label=release" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Roddygithub/gamebuddy" alt="MIT"></a>
+  <a href="https://omarchyplugins.com/plugin.html?id=io.github.roddygithub.gamebuddy">Omarchy marketplace · maintainer verified</a>
   <a href="README.fr.md">🇫🇷 Version française</a>
 </p>
 
 <p align="center"><img src="preview.png" alt="GameBuddy: voice controls, AI selection and a pinned checklist" width="960"></p>
 
-GameBuddy is an AI companion named **Buddy** that lives in one small widget next to your game.
-Hold a key to talk, or choose press-to-start/press-again-to-stop; Buddy can see the game window you selected, search the web,
-answer in your language, keep builds and checklists pinned on screen, and remember
-useful details between sessions. It **advises only**: it never injects input,
-reads game memory, or plays for you.
+**GameBuddy puts Buddy beside your game**, ready for voice or text questions. With a
+vision-capable provider, Buddy can inspect the game window you selected when you ask,
+find current information, pin a build or checklist, and remember useful notes between
+sessions. It never presses keys, reads game memory, or plays for you.
 
-Everything runs locally except the AI calls you configure (bring your own key, or a
-local model through Ollama).
+The app and conversation memory run on your machine. Choose local or online services
+for transcription and speech; AI requests go only to the provider you configure.
+Ollama is available for local model inference. Screenshots are sent with questions
+when vision is enabled, or during optional Coach mode, and are not saved by default.
 
 ## What you see in game
 
@@ -28,7 +33,7 @@ Clicks outside the orb go to the game. Click the face (or let him pin a checklis
 panel opens: pinned content, transcript, text input. Set `mode = "panel"` under `[ui]` to start
 with the panel instead.
 
-<p align="center"><img src="docs/assets/widget-en.png" width="360" alt="Current GameBuddy panel with a demo checklist"></p>
+<p align="center"><img src="docs/assets/widget-en.png" width="360" alt="GameBuddy panel with a pinned demo checklist and voice controls"></p>
 
 <p align="center"><img src="docs/assets/compact-orb.png" width="64" alt="Compact Buddy head"> &nbsp; <img src="docs/assets/orb-en.png" width="260" alt="Buddy orb with a caption"></p>
 
@@ -36,9 +41,11 @@ Screenshots show the current interface with demo text. The compact head and capt
 
 ## Omarchy Quattro plugin
 
-GameBuddy includes a native Omarchy **bar-widget** plus a separate Python voice/AI
-engine. Adding the plugin clones the code; it **does not install Python packages,
-run the installer or start a second Quickshell process**.
+GameBuddy is [published and maintainer-verified on the Omarchy plugin marketplace](https://omarchyplugins.com/plugin.html?id=io.github.roddygithub.gamebuddy).
+It includes a native Omarchy **bar widget** and a separate Python voice/AI engine.
+Adding the plugin clones the code; it **does not install the engine or its Python
+packages, run the installer, or start a second Quickshell process**. Install the
+engine once with the steps below.
 
 ```bash
 omarchy plugin add https://github.com/Roddygithub/gamebuddy.git --enable
@@ -189,13 +196,13 @@ Web search remains available when needed.
 ## Features
 
 - **Voice-first** — hold `Alt+V` (configurable) to talk, or turn on hands-free listening. Typing works too.
-- **Sees your game** — with your selection, Buddy captures the chosen window (Hyprland, sway, generic wlroots, X11) and masks its own widget out of the frame.
+- **Sees your game** — with a vision-capable provider, Buddy captures the selected window (Hyprland, sway, generic wlroots, X11) and masks its own widget out of the frame.
 - **Search and knowledge** — web search + page reading for patch notes, meta, builds; model knowledge for strategy.
 - **Continuous conversation** — the thread persists across restarts; long-term notes live in a local SQLite database.
 - **Pinned content** — builds, checklists, tables, links or video URLs stay visible until you replace or remove them.
 - **Spoken replies** — OpenAI TTS, [piper](https://github.com/rhasspy/piper) or espeak-ng; speech-to-text through OpenAI, [voxtype](https://github.com/peteonrails/voxtype) (Omarchy's dictation tool, GPU builds), faster-whisper (offline) or whisper.cpp.
 - **Coach mode (opt-in, experimental)** — periodic observation with a cautious grounding gate; silent unless a long-lived decision window is clearly visible. Measure it on annotated captures with `gamebuddy eval` — see [docs/COACH-MODE.md](docs/COACH-MODE.md) and [evals/coach](evals/coach/README.md).
-- **Multilingual** — UI in French, English, German, Spanish, Italian, Brazilian and European Portuguese; Buddy answers in whatever language you speak.
+- **Multilingual** — the interface supports all 50 Omarchy languages; Buddy answers in the language you use.
 - **Providers** — a ChatGPT Plus/Pro subscription (via the Codex CLI, no API key), Anthropic Claude, OpenAI, Ollama, or any OpenAI-compatible endpoint (LM Studio, OpenRouter, Mistral…).
 - **Scriptable** — a Unix-socket IPC and a CLI (`gamebuddy ptt start`, `gamebuddy ask "…"`, `gamebuddy toggle`), which is how Hyprland keybinds and the Omarchy bar widget drive it.
 
@@ -278,7 +285,7 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/PROTOCOL.md](docs
 
 ```toml
 [general]
-language = "auto"          # fr, en, de, es, it, pt-BR, pt-PT
+language = "auto"          # auto or an available Omarchy language
 assistant_name = "Buddy"
 personality = "coach"      # coach | friendly | concise
 
@@ -311,7 +318,7 @@ model = ""                 # leave empty for the provider-specific default
 same Whisper models as faster-whisper, but with its Vulkan/ROCm GPU builds and the model you
 already downloaded. Leave `stt_model` empty to use voxtype's own config.
 
-Local, offline setup: `provider = "ollama"`, `model = "qwen3-vl"` (vision + tool calling, so web search and pinning still work; a model without tool support just answers without them), `stt = "faster_whisper"` (`pip install 'gamebuddy[local]'`), `tts = "piper"`. Web search is done by GameBuddy itself (DuckDuckGo + page fetch), so it works with any provider.
+For local model inference, choose `provider = "ollama"`, `model = "qwen3-vl"` (vision + tool calling, so pinning still works; a model without tool support just answers without tools), `stt = "faster_whisper"` (`pip install 'gamebuddy[local]'`), and `tts = "piper"`. Web search uses DuckDuckGo and page fetching, so it requires an internet connection when used.
 
 ## Desktops and distributions
 
@@ -374,10 +381,11 @@ GNOME, KDE and X11 users bind the same commands with their desktop's shortcut se
 
 ## Privacy
 
-- Screenshots are taken only when you ask (or when coach mode is on) and are sent only to the provider you configured. Nothing is written to disk except the conversation text and your notes in `~/.local/share/gamebuddy/gamebuddy.db` (plus coach candidate frames when you enable `coach.save_frames`, kept in the same private directory). The data directory is restricted to your account (mode `700`); the database and SQLite sidecars are mode `600`.
+- Screenshots are captured for questions when vision is enabled, or during opt-in Coach mode. They go only to your configured provider and are not saved by default. Conversation history and memory notes are stored in the local database at `~/.local/share/gamebuddy/gamebuddy.db`; `coach.save_frames` optionally saves candidate frames there (last 200 per game). The data directory is restricted to your account (mode `700`); the database and SQLite sidecars are mode `600`.
 - Web-page fetching is limited to public IP addresses and checks each redirect. Local eSpeak receives reply text through stdin rather than process arguments.
 - With the Codex provider, Buddy uses the saved ChatGPT login but ignores the rest of the Codex user configuration and disables its shell, local-image, web-search and connected-app tools. Only the selected game capture is attached.
-- API keys stay in `config.toml` (mode 600) or in your environment.
+- Voice transcription and speech use the local or online services you select; their handling follows those providers' settings and policies.
+- Settings and API keys stay in `~/.config/gamebuddy/config.toml` (mode `600`) or in your environment.
 - No telemetry, no account, no server of ours.
 
 ## Development
@@ -395,7 +403,7 @@ compositor behaviour need a desktop session.
 
 ## Status
 
-Current version: **0.4.2**. The Omarchy marketplace submission passed structural and Quattro validation, and a maintainer approved revision `b73930d` after capability review; this release is submitted as the next published revision. The engine requires manual setup. Track the current [submission and listing status](https://github.com/omacom/omarchy-plugin-marketplace/issues/14633).
+Current version: **0.7.4**. GameBuddy is [published and maintainer-verified on the Omarchy plugin marketplace](https://omarchyplugins.com/plugin.html?id=io.github.roddygithub.gamebuddy) at commit [`634b5be`](https://github.com/Roddygithub/gamebuddy/commit/634b5bec389f3506c72a8c476ac3c84bbd81c2ce). Verification applies to that marketplace snapshot and is not a security audit. The bar widget is installed through Omarchy; the Python engine requires separate manual setup. See the [verification record](https://github.com/omacom/omarchy-plugin-marketplace/issues/16672).
 
 Known limits:
 

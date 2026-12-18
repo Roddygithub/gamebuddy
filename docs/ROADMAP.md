@@ -8,7 +8,7 @@ ensemble.
 Cette feuille de route garde uniquement des travaux justifiés. Les décisions prises à partir
 de l’analyse Gamekin sont détaillées dans [`engineering/GAMEKIN-DIFFERENTIAL.md`](engineering/GAMEKIN-DIFFERENTIAL.md).
 
-## Déjà présent dans le checkout 0.7.0 et changements vérifiés
+## Fonctionnalités déjà implémentées
 
 | Capacité | Preuve / limite |
 |---|---|
