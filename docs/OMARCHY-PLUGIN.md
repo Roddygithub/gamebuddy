@@ -48,20 +48,18 @@ A temporary plugin copy was used, and the user's original bar layout restored.
 it with `python docs/make-plugin-preview.py` in an environment containing GameBuddy
 and PySide6. No game artwork, private chat, microphone or AI request is used.
 
-## Proposed listing
+## Published listing
 
-- Title: `[Plugin]: GameBuddy`
-- Repository: https://github.com/Roddygithub/gamebuddy
-- Category: `Productivity`
-- Tags: `ai, games, bar`
-- Body: [marketplace-submission.md](marketplace-submission.md)
-
-The current registry was checked for the exact plugin ID before preparation;
-it was not present. A listing is not created simply by merging this code.
-The owner's approval of the completed submission and all five checklist items
-is required before opening a marketplace issue. After submission, publication
-requires the marketplace's exact-commit automated validation and a maintainer's
-approval. No approval, verification badge or publication is claimed here.
+GameBuddy is published and maintainer-verified on the [Omarchy plugin
+marketplace](https://omarchyplugins.com/plugin.html?id=io.github.roddygithub.gamebuddy).
+The verified snapshot is version `0.7.4`, commit
+[`634b5bec`](https://github.com/Roddygithub/gamebuddy/commit/634b5bec389f3506c72a8c476ac3c84bbd81c2ce).
+The marketplace's automated structural and Quattro checks passed, and a
+maintainer reviewed and accepted the documented package-management, privilege,
+remote-build, installer and service-management capabilities. The verification
+applies to that exact snapshot; it is not a security audit. The bar widget is
+managed by Omarchy, while the separate Python engine still requires manual
+installation. See the [verification record](https://github.com/omacom/omarchy-plugin-marketplace/issues/16672).
 
 References:
 

@@ -1,20 +1,31 @@
 # GameBuddy
 
-<p align="center"><strong>Compagnon de jeu IA, piloté à la voix, pour Linux</strong><br>
-Reste dans ton jeu, parle à Buddy. Un compagnon IA vocal pour Wayland, Hyprland et Omarchy.</p>
+<p align="center"><strong>Ton compagnon IA vocal pour jouer sous Linux</strong><br>
+Pose une question, obtiens de l’aide à partir de la fenêtre choisie et garde ton prochain objectif sous les yeux.<br>
+Buddy conseille. Tu gardes la main.<br>
+Conçu pour Omarchy, Hyprland et les bureaux Linux.</p>
 
-<p align="center"><a href="README.md">🇬🇧 English version</a></p>
+<p align="center">
+  <a href="https://github.com/Roddygithub/gamebuddy/actions/workflows/ci.yml"><img src="https://github.com/Roddygithub/gamebuddy/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/Roddygithub/gamebuddy/releases/latest"><img src="https://img.shields.io/github/v/release/Roddygithub/gamebuddy?label=version" alt="Dernière version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Roddygithub/gamebuddy" alt="Licence MIT"></a>
+  <a href="https://omarchyplugins.com/plugin.html?id=io.github.roddygithub.gamebuddy">Plugin Omarchy · vérifié par un mainteneur</a>
+  <a href="README.md">🇬🇧 English version</a>
+</p>
 
 <p align="center"><img src="preview.png" alt="GameBuddy : voix, choix de l’IA et checklist épinglée (aperçu en anglais)" width="960"></p>
 
-GameBuddy, c'est **Buddy** : un assistant IA qui vit dans un petit widget à côté de ton jeu.
-Tu maintiens une touche pour parler, ou tu choisis un appui pour démarrer et un second pour arrêter ; Buddy voit la fenêtre de jeu que tu as choisie,
-cherche sur le web, répond dans ta langue, garde tes builds et checklists épinglés à
-l'écran, et se souvient des détails utiles d'une session à l'autre. Il **conseille
-seulement** : il n'injecte jamais d'entrées, ne lit pas la mémoire du jeu et ne joue pas à ta place.
+**GameBuddy place Buddy à côté de ton jeu**, prêt à répondre à la voix ou au clavier.
+Avec un fournisseur compatible avec la vision, Buddy peut examiner la fenêtre choisie
+quand tu poses une question, chercher des informations récentes, épingler un build ou
+une checklist et retenir des notes utiles d’une session à l’autre. Il ne presse aucune
+touche, ne lit pas la mémoire du jeu et ne joue jamais à ta place.
 
-Tout tourne en local, sauf les appels IA que tu configures (ta propre clé, ou un modèle
-local via Ollama).
+L’application et la mémoire des conversations tournent sur ta machine. Choisis des
+services locaux ou en ligne pour la transcription et la synthèse vocale ; les requêtes
+IA partent uniquement vers le fournisseur configuré. Ollama permet d’utiliser un
+modèle local. Les captures sont envoyées avec les questions quand la vision est activée,
+ou pendant le mode Coach facultatif ; elles ne sont pas conservées par défaut.
 
 ## Ce qu'on voit en jeu
 
@@ -32,8 +43,11 @@ Ces captures montrent l’interface actuelle avec du texte de démonstration. La
 
 ## Plugin Omarchy Quattro
 
-Le dépôt fournit un **widget de barre natif** qui pilote le moteur Python séparé.
-L’ajout du plugin ne lance pas l’installeur et n’installe aucun paquet en arrière-plan.
+GameBuddy est [publié et vérifié par un mainteneur sur le marketplace des plugins Omarchy](https://omarchyplugins.com/plugin.html?id=io.github.roddygithub.gamebuddy).
+Le dépôt fournit un **widget de barre natif** et un moteur vocal/IA Python séparé.
+L’ajout du plugin clone le code ; il **n’installe pas le moteur ni ses paquets Python,
+ne lance pas l’installeur et ne démarre pas de second Quickshell**. Installe le moteur
+une fois avec les étapes ci-dessous.
 
 ```bash
 omarchy plugin add https://github.com/Roddygithub/gamebuddy.git --enable
@@ -158,13 +172,13 @@ reste ambigu. Les recherches web restent disponibles pour les questions qui en o
 ## Fonctionnalités
 
 - **Voix d'abord** — maintiens `Alt+V` (configurable) pour parler, ou active l'écoute mains libres. Le clavier marche aussi.
-- **Il voit ton jeu** — Buddy capture la fenêtre choisie (Hyprland, sway, wlroots générique, X11) et masque son propre widget dans l'image.
+- **Il voit ton jeu** — avec un fournisseur compatible avec la vision, Buddy capture la fenêtre choisie (Hyprland, sway, wlroots générique, X11) et masque son propre widget dans l'image.
 - **Recherche et connaissances** — recherche web + lecture de pages pour patch notes, méta, builds ; connaissances du modèle pour la stratégie.
 - **Conversation continue** — le fil survit aux redémarrages ; la mémoire longue durée est une base SQLite locale.
 - **Contenu épinglé** — builds, checklists, tableaux, liens ou vidéos restent visibles jusqu'à remplacement.
 - **Réponses parlées** — TTS OpenAI, piper ou espeak-ng ; transcription OpenAI, [voxtype](https://github.com/peteonrails/voxtype) (l'outil de dictée d'Omarchy, builds GPU), faster-whisper (hors ligne) ou whisper.cpp.
 - **Mode coach (optionnel, expérimental)** — observation périodique avec une porte de validation prudente : silence tant qu'une fenêtre de décision lente n'est pas clairement visible. Mesure-le sur des captures annotées avec `gamebuddy eval` — voir [docs/COACH-MODE.md](docs/COACH-MODE.md) et [evals/coach](evals/coach/README.md).
-- **Multilingue** — interface en français, anglais, allemand, espagnol, italien, portugais (BR/PT) ; Buddy répond dans la langue que tu parles.
+- **Multilingue** — interface disponible dans les 50 langues d’Omarchy ; Buddy répond dans la langue que tu utilises.
 - **Fournisseurs** — un abonnement ChatGPT Plus/Pro (via le Codex CLI, sans clé API), Anthropic Claude, OpenAI, Ollama, ou tout endpoint compatible OpenAI.
 - **Scriptable** — IPC par socket Unix et CLI (`gamebuddy ptt start`, `gamebuddy ask "…"`, `gamebuddy toggle`) : c'est ainsi que les raccourcis Hyprland et le widget de barre Omarchy le pilotent.
 
@@ -234,7 +248,7 @@ avec `gamebuddy config edit`). Les clés principales :
 
 ```toml
 [general]
-language = "auto"          # fr, en, de, es, it, pt-BR, pt-PT
+language = "auto"          # auto ou une langue Omarchy disponible
 assistant_name = "Buddy"
 personality = "coach"      # coach | friendly | concise
 
@@ -264,8 +278,8 @@ model = ""                 # vide : modèle par défaut du fournisseur
 mêmes modèles Whisper que faster-whisper, mais avec ses builds GPU Vulkan/ROCm et le modèle déjà
 téléchargé. Laisser `stt_model` vide pour utiliser la config de voxtype.
 
-Configuration 100 % locale : `provider = "ollama"`, `model = "qwen3-vl"` (vision + appels d'outils : recherche web et épinglage continuent de marcher ; un modèle sans outils répond simplement sans),
-`stt = "faster_whisper"` (`pip install 'gamebuddy[local]'`), `tts = "piper"`. La recherche web est faite par GameBuddy lui-même (DuckDuckGo + lecture de page), donc elle marche avec n'importe quel fournisseur.
+Pour utiliser un modèle local, choisis `provider = "ollama"`, `model = "qwen3-vl"` (vision + outils : l’épinglage reste disponible ; un modèle sans outils répond simplement sans eux),
+`stt = "faster_whisper"` (`pip install 'gamebuddy[local]'`) et `tts = "piper"`. La recherche web utilise DuckDuckGo et la lecture de pages ; elle nécessite une connexion internet quand tu l’utilises.
 
 ## Bureaux et distributions
 
@@ -318,15 +332,16 @@ en fenêtré / plein écran sans bordure. La prise en charge du plein écran exc
 
 ## Vie privée
 
-- Les captures ne sont prises que quand tu poses une question (ou en mode coach) et ne partent que vers le fournisseur que tu as choisi. Rien n'est écrit sur disque à part le texte de la conversation et tes notes dans `~/.local/share/gamebuddy/gamebuddy.db` (plus les frames candidates du coach si tu actives `coach.save_frames`, dans le même dossier privé). Le dossier de données est réservé à ton compte (mode `700`), ainsi que la base et les fichiers SQLite associés (mode `600`).
+- Les captures sont prises pour les questions quand la vision est activée, ou en mode Coach facultatif. Elles sont envoyées uniquement au fournisseur choisi et ne sont pas enregistrées par défaut. L’historique des conversations et les notes mémoire sont stockés dans `~/.local/share/gamebuddy/gamebuddy.db` ; `coach.save_frames` permet d’y conserver les frames candidates (200 maximum par jeu). Le dossier de données est réservé à ton compte (mode `700`), ainsi que la base et les fichiers SQLite associés (mode `600`).
 - Le chargement des pages web est limité aux adresses IP publiques et chaque redirection est vérifiée. eSpeak reçoit les réponses via l'entrée standard, pas dans les arguments visibles du processus.
 - Avec le fournisseur Codex, Buddy conserve la session ChatGPT mais ignore le reste de la configuration Codex de l'utilisateur et désactive le shell, la lecture d'images locales, la recherche web et les connecteurs. Seule la capture du jeu choisie est jointe.
-- Les clés API restent dans `config.toml` (mode 600) ou dans ton environnement.
+- La transcription et la synthèse vocale utilisent les services locaux ou en ligne que tu choisis ; leur traitement suit les réglages et politiques de ces fournisseurs.
+- Les réglages et clés API restent dans `~/.config/gamebuddy/config.toml` (mode `600`) ou dans ton environnement.
 - Pas de télémétrie, pas de compte, pas de serveur à nous.
 
 ## État du projet
 
-Version actuelle : **0.4.2**. La validation de structure et de compatibilité Quattro du marketplace Omarchy est passée. Un mainteneur a approuvé la révision `b73930d` après revue des capacités ; cette version est soumise comme révision publiée suivante. Le moteur nécessite une installation manuelle : [suivre la demande et la publication](https://github.com/omacom/omarchy-plugin-marketplace/issues/14633).
+Version actuelle : **0.7.4**. GameBuddy est [publié et vérifié par un mainteneur sur le marketplace des plugins Omarchy](https://omarchyplugins.com/plugin.html?id=io.github.roddygithub.gamebuddy), au commit [`634b5be`](https://github.com/Roddygithub/gamebuddy/commit/634b5bec389f3506c72a8c476ac3c84bbd81c2ce). La vérification porte sur ce snapshot du marketplace et ne constitue pas un audit de sécurité. Le widget de barre s’installe depuis Omarchy ; le moteur Python nécessite une installation manuelle séparée. Voir la [demande de vérification](https://github.com/omacom/omarchy-plugin-marketplace/issues/16672).
 
 Sur les autres backends utilisant une capture par région, une fenêtre qui recouvre le jeu
 peut apparaître dans l’image ; Hyprland utilise la capture directe de fenêtre.
