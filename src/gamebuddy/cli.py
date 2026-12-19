@@ -267,7 +267,12 @@ def main(argv: list[str] | None = None) -> int:
     ask = sub.add_parser("ask", help="ask a question and print the answer")
     ask.add_argument("text", nargs="+")
     ask.add_argument("--no-wait", action="store_true", help="return immediately, without the answer")
-    ask.add_argument("--timeout", type=float, default=300.0, help="seconds to wait for the answer")
+    ask.add_argument(
+        "--timeout",
+        type=float,
+        default=1200.0,
+        help="seconds to wait for the answer (default: 20 minutes)",
+    )
     sub.add_parser("toggle", help="show/hide the widget")
     sub.add_parser("show")
     sub.add_parser("hide")
@@ -279,6 +284,10 @@ def main(argv: list[str] | None = None) -> int:
     lst.add_argument("action", choices=["on", "off", "toggle"], nargs="?", default="toggle")
     coach = sub.add_parser("coach", help="coach mode")
     coach.add_argument("action", choices=["on", "off", "toggle"], nargs="?", default="toggle")
+    control = sub.add_parser(
+        "control", help="experimental game input and autonomous play (Hyprland only)"
+    )
+    control.add_argument("action", choices=["on", "off", "toggle"], nargs="?", default="toggle")
     sub.add_parser("unpin")
     sub.add_parser("settings")
     sub.add_parser("ai-settings", help="open the AI settings tab")
@@ -356,6 +365,8 @@ def main(argv: list[str] | None = None) -> int:
         return _send({"cmd": "listen", "action": args.action})
     if cmd == "coach":
         return _send({"cmd": "coach", "action": args.action})
+    if cmd == "control":
+        return _send({"cmd": "control", "action": args.action})
     if cmd == "capture":
         from gamebuddy.capture import get_backend, to_jpeg
 

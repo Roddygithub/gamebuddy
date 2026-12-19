@@ -2,7 +2,7 @@
 
 <p align="center"><strong>Your voice-first AI companion for Linux games</strong><br>
 Ask a question, get help from the game window you choose, and keep your next move in view.<br>
-Buddy advises. You stay in control.<br>
+Buddy advises by default. You choose when he acts.<br>
 Built for Omarchy, Hyprland and Linux desktops.</p>
 
 <p align="center">
@@ -18,12 +18,16 @@ Built for Omarchy, Hyprland and Linux desktops.</p>
 **GameBuddy puts Buddy beside your game**, ready for voice or text questions. With a
 vision-capable provider, Buddy can inspect the game window you selected when you ask,
 find current information, pin a build or checklist, and remember useful notes between
-sessions. It never presses keys, reads game memory, or plays for you.
+sessions. By default, Buddy only advises. In optional experimental control mode, give
+Buddy a goal and he can repeatedly inspect fresh screenshots and send short key presses
+or mouse clicks while he works toward it. You approve each activation. GameBuddy does
+not read game memory.
 
 The app and conversation memory run on your machine. Choose local or online services
 for transcription and speech; AI requests go only to the provider you configure.
 Ollama is available for local model inference. Screenshots are sent with questions
-when vision is enabled, or during optional Coach mode, and are not saved by default.
+when vision is enabled, during optional Coach mode, and after each game input in an
+autonomous task. They are not saved by default.
 
 ## What you see in game
 
@@ -127,6 +131,32 @@ same application and title is open, or when that application has only one window
 windows share the application and none carries the saved title, it leaves the selection empty
 instead of guessing.
 
+### Experimental game control
+
+Game control currently requires **Hyprland**, a selected game window, screenshots enabled,
+a vision-capable model, and `ydotool` with its daemon running and able to write to
+`/dev/uinput`. Install and configure `ydotool` using your distribution's instructions.
+Control starts off every time GameBuddy launches. Turn it on with the 🎮 button in the
+panel or run `gamebuddy control on`; GameBuddy asks for confirmation each time. Use
+`gamebuddy control off` or turn off the 🎮 button to stop it. `gamebuddy status` reports
+whether autonomous play is active.
+
+With control enabled, give Buddy a goal such as “play this match against the bot and try
+to win.” For each decision, Buddy receives a fresh game screenshot, sends at most one
+short key pulse (20–250 ms) or mouse click, then waits for another screenshot before
+deciding again. Captures are **action-driven**, not a constant-FPS video stream: the next
+decision waits for the configured AI provider, so this is suited to turn-based and slower
+games, not real-time combat or aiming. A task stops when Buddy judges the goal complete
+or blocked, when you turn control off, or at the safety limit of 120 inputs or 15 minutes.
+Give another goal to start a new task; if you turned control off, enable it again first.
+
+GameBuddy acts only in an already-running, selected game window; it cannot start another
+application or switch windows. It can navigate menus inside the selected game. The game
+must still be focused, and clicks on the GameBuddy overlay are refused. For voice control,
+focus the game before using push-to-talk or hands-free listening; sending a request from
+the text panel may focus GameBuddy, so the input will be refused. Check the game's rules
+before using automated input, especially in multiplayer.
+
 ### Reuse Superwhisper
 
 With Superwhisper installed, select `superwhisper` in **Settings → Voice → Speech to text**
@@ -186,7 +216,8 @@ last transcription, assistant response and speech synthesis (`synthesis_s`) dura
 With the Python Piper package, the local voice is preloaded and reused in memory;
 the command-line binary remains a fallback when the package is unavailable.
 
-Buddy receives a screenshot per question, not a continuous video. The defaults
+In chat, Buddy receives one screenshot per question. Autonomous play captures again
+after each input; neither mode records a continuous video. The defaults
 `[capture] max_width = 2560` and `jpeg_quality = 90` retain more detail in small
 labels, portraits and numbers; existing configurations retain their saved values.
 Dota Underlords instructions distinguish board, bench and shop and prioritize one
@@ -201,6 +232,7 @@ Web search remains available when needed.
 - **Continuous conversation** — the thread persists across restarts; long-term notes live in a local SQLite database.
 - **Pinned content** — builds, checklists, tables, links or video URLs stay visible until you replace or remove them.
 - **Spoken replies** — OpenAI TTS, [piper](https://github.com/rhasspy/piper) or espeak-ng; speech-to-text through OpenAI, [voxtype](https://github.com/peteonrails/voxtype) (Omarchy's dictation tool, GPU builds), faster-whisper (offline) or whisper.cpp.
+- **Autonomous game control (opt-in, experimental)** — on Hyprland, Buddy can pursue a requested goal by alternating fresh screenshots and short keyboard or mouse inputs, with an in-app stop and task limits.
 - **Coach mode (opt-in, experimental)** — periodic observation with a cautious grounding gate; silent unless a long-lived decision window is clearly visible. Measure it on annotated captures with `gamebuddy eval` — see [docs/COACH-MODE.md](docs/COACH-MODE.md) and [evals/coach](evals/coach/README.md).
 - **Multilingual** — the interface supports all 50 Omarchy languages; Buddy answers in the language you use.
 - **Providers** — a ChatGPT Plus/Pro subscription (via the Codex CLI, no API key), Anthropic Claude, OpenAI, Ollama, or any OpenAI-compatible endpoint (LM Studio, OpenRouter, Mistral…).
@@ -312,6 +344,10 @@ speak_replies = true
 enabled = false
 interval_s = 4.0
 model = ""                 # leave empty for the provider-specific default
+
+[game_control]
+max_actions_per_task = 120
+max_task_duration_s = 900 # 15 minutes
 ```
 
 `voxtype` reuses Omarchy's dictation stack (*Install > AI > Dictation*, or `yay -S voxtype`):
@@ -322,13 +358,13 @@ For local model inference, choose `provider = "ollama"`, `model = "qwen3-vl"` (v
 
 ## Desktops and distributions
 
-| Session | Game vision | Overlay rules / push-to-talk |
-|---|---|---|
-| Hyprland | selected window (`hyprctl` + `grim`) | `gamebuddy hyprland-config` (written by the installer) |
-| sway | selected window (`swaymsg` + `grim`) | `gamebuddy sway-config` (written by the installer) |
-| other wlroots (river, niri, labwc…) | whole screen (`grim`) | bind `gamebuddy ptt start/stop` and `gamebuddy toggle` in your compositor |
-| GNOME / KDE Wayland | whole screen (`spectacle`, `gnome-screenshot` or the xdg screenshot portal) | custom shortcuts calling the same commands; `hotkeys.mode = "toggle"` if your desktop cannot bind key release |
-| X11 | selected window (`wmctrl` + ImageMagick) | built-in global listener (`pip install 'gamebuddy[x11]'`, `hotkeys.x11_listener = true`) |
+| Session | Game vision | Overlay rules / push-to-talk | Game control |
+|---|---|---|---|
+| Hyprland | selected window (`hyprctl` + `grim`) | `gamebuddy hyprland-config` (written by the installer) | Experimental, with `ydotool` |
+| sway | selected window (`swaymsg` + `grim`) | `gamebuddy sway-config` (written by the installer) | — |
+| other wlroots (river, niri, labwc…) | whole screen (`grim`) | bind `gamebuddy ptt start/stop` and `gamebuddy toggle` in your compositor | — |
+| GNOME / KDE Wayland | whole screen (`spectacle`, `gnome-screenshot` or the xdg screenshot portal) | custom shortcuts calling the same commands; `hotkeys.mode = "toggle"` if your desktop cannot bind key release | — |
+| X11 | selected window (`wmctrl` + ImageMagick) | built-in global listener (`pip install 'gamebuddy[x11]'`, `hotkeys.x11_listener = true`) | — |
 
 `install.sh` installs system packages with pacman, apt, dnf or zypper; everything else is pip.
 Omarchy adds nothing mandatory: the overlay follows the active theme live and speaks all 50 languages
@@ -372,6 +408,7 @@ GNOME, KDE and X11 users bind the same commands with their desktop's shortcut se
 | `gamebuddy toggle` / `show` / `hide` | widget visibility |
 | `gamebuddy listen on\|off` | hands-free listening |
 | `gamebuddy coach on\|off` | coach mode |
+| `gamebuddy control on\|off` | enable experimental game control or stop the current task (Hyprland only) |
 | `gamebuddy eval evals/coach` | measure the coach on annotated captures |
 | `gamebuddy select-window [id]` | choose the game window (`gamebuddy windows` lists ids) |
 | `gamebuddy capture --out shot.jpg` | debug a capture |
@@ -381,7 +418,7 @@ GNOME, KDE and X11 users bind the same commands with their desktop's shortcut se
 
 ## Privacy
 
-- Screenshots are captured for questions when vision is enabled, or during opt-in Coach mode. They go only to your configured provider and are not saved by default. Conversation history and memory notes are stored in the local database at `~/.local/share/gamebuddy/gamebuddy.db`; `coach.save_frames` optionally saves candidate frames there (last 200 per game). The data directory is restricted to your account (mode `700`); the database and SQLite sidecars are mode `600`.
+- Screenshots are captured for questions when vision is enabled, after each input in an autonomous game task, or during opt-in Coach mode. They go only to your configured provider and are not saved by default. Conversation history and memory notes are stored in the local database at `~/.local/share/gamebuddy/gamebuddy.db`; `coach.save_frames` optionally saves candidate frames there (last 200 per game). The data directory is restricted to your account (mode `700`); the database and SQLite sidecars are mode `600`.
 - Web-page fetching is limited to public IP addresses and checks each redirect. Local eSpeak receives reply text through stdin rather than process arguments.
 - With the Codex provider, Buddy uses the saved ChatGPT login but ignores the rest of the Codex user configuration and disables its shell, local-image, web-search and connected-app tools. Only the selected game capture is attached.
 - Voice transcription and speech use the local or online services you select; their handling follows those providers' settings and policies.

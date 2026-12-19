@@ -2,7 +2,7 @@
 
 <p align="center"><strong>Ton compagnon IA vocal pour jouer sous Linux</strong><br>
 Pose une question, obtiens de l’aide à partir de la fenêtre choisie et garde ton prochain objectif sous les yeux.<br>
-Buddy conseille. Tu gardes la main.<br>
+Buddy conseille par défaut. Tu choisis quand il agit.<br>
 Conçu pour Omarchy, Hyprland et les bureaux Linux.</p>
 
 <p align="center">
@@ -18,14 +18,18 @@ Conçu pour Omarchy, Hyprland et les bureaux Linux.</p>
 **GameBuddy place Buddy à côté de ton jeu**, prêt à répondre à la voix ou au clavier.
 Avec un fournisseur compatible avec la vision, Buddy peut examiner la fenêtre choisie
 quand tu poses une question, chercher des informations récentes, épingler un build ou
-une checklist et retenir des notes utiles d’une session à l’autre. Il ne presse aucune
-touche, ne lit pas la mémoire du jeu et ne joue jamais à ta place.
+une checklist et retenir des notes utiles d’une session à l’autre. Par défaut, Buddy
+se contente de conseiller. En mode de contrôle expérimental, tu peux lui donner un
+objectif : il observe de nouvelles captures et enchaîne de brèves pressions de touche
+ou des clics pour tenter de l’atteindre. Tu confirmes chaque activation. GameBuddy ne
+lit pas la mémoire du jeu.
 
 L’application et la mémoire des conversations tournent sur ta machine. Choisis des
 services locaux ou en ligne pour la transcription et la synthèse vocale ; les requêtes
 IA partent uniquement vers le fournisseur configuré. Ollama permet d’utiliser un
 modèle local. Les captures sont envoyées avec les questions quand la vision est activée,
-ou pendant le mode Coach facultatif ; elles ne sont pas conservées par défaut.
+pendant le mode Coach facultatif et après chaque entrée de jeu d’une session autonome.
+Elles ne sont pas conservées par défaut.
 
 ## Ce qu'on voit en jeu
 
@@ -93,6 +97,35 @@ Ce choix est mémorisé : au démarrage suivant, GameBuddy resélectionne la fen
 fenêtre de la même application et du même titre est ouverte, ou si cette application n’a
 qu’une seule fenêtre. Si plusieurs fenêtres partagent l’application sans le titre enregistré,
 il laisse la sélection vide au lieu de deviner.
+
+### Contrôle autonome expérimental du jeu
+
+Le contrôle du jeu nécessite **Hyprland**, une fenêtre de jeu sélectionnée, les captures
+d’écran activées, un modèle compatible avec la vision, ainsi que `ydotool` et son service
+avec accès en écriture à `/dev/uinput`. Installe et configure `ydotool` en suivant les
+instructions de ta distribution. Le contrôle est désactivé à chaque démarrage. Active-le
+avec le bouton 🎮 du panneau ou `gamebuddy control on` ; GameBuddy demande confirmation
+à chaque activation. Désactive le bouton ou lance `gamebuddy control off` pour arrêter.
+`gamebuddy status` indique si une session autonome est active.
+
+Quand le contrôle est activé, donne à Buddy un objectif, par exemple « joue cette partie
+contre le bot et essaie de gagner ». À chaque décision, Buddy reçoit une nouvelle capture
+du jeu, envoie au plus une brève pression de touche (20 à 250 ms) ou un clic, puis attend
+la capture suivante avant de choisir à nouveau. Les captures sont déclenchées par les
+actions, elles ne forment pas un flux vidéo à fréquence fixe : chaque décision attend la
+réponse du fournisseur d’IA. Cela convient mieux aux jeux au tour par tour ou lents qu’aux
+combats rapides ou à la visée. La tâche s’arrête quand Buddy estime l’objectif atteint ou
+bloqué, quand tu désactives le contrôle, ou après la limite de sécurité de 120 entrées ou
+15 minutes. Donne un nouvel objectif pour lancer une autre tâche ; si tu as arrêté le
+contrôle, réactive-le d’abord.
+
+GameBuddy agit uniquement dans une fenêtre de jeu déjà ouverte et sélectionnée ; il ne
+peut pas démarrer une autre application ni changer de fenêtre. Il peut naviguer dans les
+menus du jeu sélectionné. La fenêtre doit rester au premier plan ; les clics sur le widget
+GameBuddy sont refusés. Pour la voix, garde le jeu au premier plan
+quand tu utilises le push-to-talk ou l’écoute mains libres ; une demande envoyée depuis le
+panneau texte peut donner le focus à GameBuddy, auquel cas l’entrée sera refusée. Vérifie
+les règles du jeu avant d’utiliser des entrées automatisées, surtout en multijoueur.
 
 ### Réutiliser Superwhisper
 
@@ -162,8 +195,9 @@ sans nouveau processus ni rechargement du modèle à chaque réponse. Le binaire
 reste utilisable en secours. `gamebuddy status` expose les dernières durées de
 transcription, de réponse IA et de synthèse vocale (`synthesis_s`).
 
-Buddy reçoit une capture à chaque question, pas une vidéo continue. Par défaut,
-`[capture] max_width = 2560` et `jpeg_quality = 90` préservent mieux les petits noms,
+En conversation, Buddy reçoit une capture par question. En mode autonome, une nouvelle
+capture est prise après chaque entrée ; aucun des modes n’enregistre une vidéo continue.
+Par défaut, `[capture] max_width = 2560` et `jpeg_quality = 90` préservent mieux les petits noms,
 portraits et nombres ; les configurations existantes gardent leurs valeurs enregistrées.
 Sur Dota Underlords, les consignes distinguent plateau, banc et boutique et privilégient
 un prochain coup concret. Survoler une unité pour afficher son nom aide si son portrait
@@ -177,6 +211,7 @@ reste ambigu. Les recherches web restent disponibles pour les questions qui en o
 - **Conversation continue** — le fil survit aux redémarrages ; la mémoire longue durée est une base SQLite locale.
 - **Contenu épinglé** — builds, checklists, tableaux, liens ou vidéos restent visibles jusqu'à remplacement.
 - **Réponses parlées** — TTS OpenAI, piper ou espeak-ng ; transcription OpenAI, [voxtype](https://github.com/peteonrails/voxtype) (l'outil de dictée d'Omarchy, builds GPU), faster-whisper (hors ligne) ou whisper.cpp.
+- **Contrôle autonome du jeu (facultatif, expérimental)** — sous Hyprland, Buddy peut poursuivre un objectif en alternant captures récentes et entrées courtes au clavier ou à la souris, avec un arrêt accessible et des limites de durée.
 - **Mode coach (optionnel, expérimental)** — observation périodique avec une porte de validation prudente : silence tant qu'une fenêtre de décision lente n'est pas clairement visible. Mesure-le sur des captures annotées avec `gamebuddy eval` — voir [docs/COACH-MODE.md](docs/COACH-MODE.md) et [evals/coach](evals/coach/README.md).
 - **Multilingue** — interface disponible dans les 50 langues d’Omarchy ; Buddy répond dans la langue que tu utilises.
 - **Fournisseurs** — un abonnement ChatGPT Plus/Pro (via le Codex CLI, sans clé API), Anthropic Claude, OpenAI, Ollama, ou tout endpoint compatible OpenAI.
@@ -272,6 +307,10 @@ tts = "espeak"             # openai | piper | espeak | none
 [coach]
 enabled = false
 model = ""                 # vide : modèle par défaut du fournisseur
+
+[game_control]
+max_actions_per_task = 120
+max_task_duration_s = 900 # 15 minutes
 ```
 
 `voxtype` réutilise la pile de dictée d'Omarchy (*Install > AI > Dictation*, ou `yay -S voxtype`) :
@@ -283,13 +322,13 @@ Pour utiliser un modèle local, choisis `provider = "ollama"`, `model = "qwen3-v
 
 ## Bureaux et distributions
 
-| Session | Vision du jeu | Règles d'overlay / push-to-talk |
-|---|---|---|
-| Hyprland | fenêtre choisie (`hyprctl` + `grim`) | `gamebuddy hyprland-config` (écrit par l'installeur) |
-| sway | fenêtre choisie (`swaymsg` + `grim`) | `gamebuddy sway-config` (écrit par l'installeur) |
-| autres wlroots (river, niri, labwc…) | écran entier (`grim`) | lier `gamebuddy ptt start/stop` et `gamebuddy toggle` dans le compositeur |
-| GNOME / KDE Wayland | écran entier (`spectacle`, `gnome-screenshot` ou le portail xdg) | raccourcis personnalisés vers les mêmes commandes ; `hotkeys.mode = "toggle"` si le bureau ne gère pas le relâchement |
-| X11 | fenêtre choisie (`wmctrl` + ImageMagick) | écouteur global intégré (`pip install 'gamebuddy[x11]'`, `hotkeys.x11_listener = true`) |
+| Session | Vision du jeu | Règles d'overlay / push-to-talk | Contrôle du jeu |
+|---|---|---|---|
+| Hyprland | fenêtre choisie (`hyprctl` + `grim`) | `gamebuddy hyprland-config` (écrit par l'installeur) | Expérimental, avec `ydotool` |
+| sway | fenêtre choisie (`swaymsg` + `grim`) | `gamebuddy sway-config` (écrit par l'installeur) | — |
+| autres wlroots (river, niri, labwc…) | écran entier (`grim`) | lier `gamebuddy ptt start/stop` et `gamebuddy toggle` dans le compositeur | — |
+| GNOME / KDE Wayland | écran entier (`spectacle`, `gnome-screenshot` ou le portail xdg) | raccourcis personnalisés vers les mêmes commandes ; `hotkeys.mode = "toggle"` si le bureau ne gère pas le relâchement | — |
+| X11 | fenêtre choisie (`wmctrl` + ImageMagick) | écouteur global intégré (`pip install 'gamebuddy[x11]'`, `hotkeys.x11_listener = true`) | — |
 
 `install.sh` installe les paquets système via pacman, apt, dnf ou zypper ; le reste passe par pip.
 Omarchy n'apporte rien d'obligatoire : l'overlay suit le thème actif en direct et parle les 50 langues
@@ -325,6 +364,7 @@ en fenêtré / plein écran sans bordure. La prise en charge du plein écran exc
 | `gamebuddy toggle` / `show` / `hide` | visibilité du widget |
 | `gamebuddy listen on\|off` | écoute mains libres |
 | `gamebuddy coach on\|off` | mode coach |
+| `gamebuddy control on\|off` | active le contrôle ou arrête la session en cours (Hyprland uniquement) |
 | `gamebuddy eval evals/coach` | mesurer le coach sur des captures annotées |
 | `gamebuddy select-window [id]` | choisit la fenêtre du jeu (`gamebuddy windows` liste les ids) |
 | `gamebuddy doctor` | vérifie outils, micro, clés, version Hyprland |
@@ -332,7 +372,7 @@ en fenêtré / plein écran sans bordure. La prise en charge du plein écran exc
 
 ## Vie privée
 
-- Les captures sont prises pour les questions quand la vision est activée, ou en mode Coach facultatif. Elles sont envoyées uniquement au fournisseur choisi et ne sont pas enregistrées par défaut. L’historique des conversations et les notes mémoire sont stockés dans `~/.local/share/gamebuddy/gamebuddy.db` ; `coach.save_frames` permet d’y conserver les frames candidates (200 maximum par jeu). Le dossier de données est réservé à ton compte (mode `700`), ainsi que la base et les fichiers SQLite associés (mode `600`).
+- Les captures sont prises pour les questions quand la vision est activée, après chaque entrée d’une session autonome ou en mode Coach facultatif. Elles sont envoyées uniquement au fournisseur choisi et ne sont pas enregistrées par défaut. L’historique des conversations et les notes mémoire sont stockés dans `~/.local/share/gamebuddy/gamebuddy.db` ; `coach.save_frames` permet d’y conserver les frames candidates (200 maximum par jeu). Le dossier de données est réservé à ton compte (mode `700`), ainsi que la base et les fichiers SQLite associés (mode `600`).
 - Le chargement des pages web est limité aux adresses IP publiques et chaque redirection est vérifiée. eSpeak reçoit les réponses via l'entrée standard, pas dans les arguments visibles du processus.
 - Avec le fournisseur Codex, Buddy conserve la session ChatGPT mais ignore le reste de la configuration Codex de l'utilisateur et désactive le shell, la lecture d'images locales, la recherche web et les connecteurs. Seule la capture du jeu choisie est jointe.
 - La transcription et la synthèse vocale utilisent les services locaux ou en ligne que tu choisis ; leur traitement suit les réglages et politiques de ces fournisseurs.

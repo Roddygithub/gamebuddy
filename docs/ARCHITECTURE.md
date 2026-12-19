@@ -1,18 +1,21 @@
 # Architecture
 
-GameBuddy is one Python process (PySide6) plus small system tools. No daemon, no server.
+GameBuddy itself is one Python process (PySide6) plus small system tools. Optional game
+control uses the external `ydotoold` service; the app exposes its local Unix socket from
+that same process.
 
 ```
 src/gamebuddy/
 ├── cli.py            command line; talks to the running widget over IPC
 ├── config.py         TOML config (dataclasses, defaults, 0600 when a key is stored)
+├── control.py        bounded ydotool input, guarded by Hyprland focus and window identity
 ├── i18n.py           all 50 Omarchy languages, from ~/.config/omarchy/language else the locale
 ├── ipc.py            Unix socket, newline JSON; single-instance lock; event broadcast
 ├── kin.py            orchestrator: system prompt, tool loop, history, pins, memory
 ├── prompts.py        Ask-mode and Coach-mode prompts
 ├── memory.py         SQLite: conversations, messages, memories, pin, coach_log
 ├── llm/              provider-neutral Message/ToolSpec; Anthropic + OpenAI-compatible backends
-├── tools/            web_search, fetch_page, pin_content, unpin_content, remember, recall
+├── tools/            web search, pins, memory, plus the conditional game_action tool
 ├── capture/          hyprland (hyprctl+grim), sway (swaymsg+grim), wlroots (grim), x11, macos (dev)
 ├── audio/            Recorder (push-to-talk), HandsFreeListener (energy VAD), player
 ├── speech/           STT (openai, faster_whisper, whispercpp), TTS (openai, piper, espeak)
@@ -48,6 +51,22 @@ the widget where it may overlap. `capture.max_bytes` bounds encoded JPEG size. T
 in-memory reuse cache is scoped to the selected window identity and is bypassed for the
 coach's stability re-capture. `gamebuddy capture` exercises one actual target; the coach's
 blank-frame filter is only a uniform-image check, not proof that a live game is selected.
+
+## Optional game input
+
+Control starts disabled and is never persisted. The app enables it only after the user
+confirms in the UI, with a selected window, Hyprland, screenshots enabled, a vision-capable
+provider, and a working `ydotool` daemon with `/dev/uinput` access. Kin exposes `game_action`
+only while that state is active and the current request has a screenshot. Each model call
+may execute one short key pulse or one click; a fresh screenshot becomes the next decision's
+input. This repeats for an explicit multi-step goal, up to 120 inputs or 15 minutes by
+default. The UI toggle or `gamebuddy control off` stops further input. Before each input,
+the controller rechecks the selected window identity and Hyprland's active window; it
+refuses clicks covered by the GameBuddy overlay and always attempts to release the
+key/button. Follow-up images are kept out of persistent conversation history. Changing or
+losing the selected game disables control. This is a sequence of model requests, not a
+constant-FPS video stream; provider latency sets the pace, so fast action games are outside
+the intended use.
 
 ## Why Qt and not a Quickshell/QML panel
 

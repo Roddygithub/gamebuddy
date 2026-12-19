@@ -1,4 +1,4 @@
-"""Tools exposed to the model. Pure advice: nothing here can touch the game."""
+"""Tools exposed to the model, including opt-in, bounded game input."""
 
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ class ToolContext:
     status: Callable[[str], None] = lambda _key: None
     web_enabled: bool = True
     current_game: str = ""
+    game_action: Callable[[dict[str, Any]], str] | None = None
     extra: dict[str, Any] = field(default_factory=dict)
 
 
@@ -120,6 +121,60 @@ def build_tools(ctx: ToolContext) -> list[ToolSpec]:
             handler=_recall,
         )
     )
+
+    if ctx.game_action is not None:
+
+        def _game_action(args: dict[str, Any]) -> str:
+            return ctx.game_action(args)
+
+        tools.append(
+            ToolSpec(
+                name="game_action",
+                description=(
+                    "Perform one short input on the selected game, only when the player asks you to act or play. "
+                    "Use press_key for a bounded 20–250 ms pulse, or click once. Click coordinates are normalized "
+                    "from 0 to 1000 relative to the latest screenshot. The game must be focused. A fresh screenshot "
+                    "will follow; never guess from the old frame. For a multi-step goal, decide again from each new "
+                    "screenshot until the goal is complete or blocked."
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "kind": {"type": "string", "enum": ["press_key", "click"]},
+                        "key": {
+                            "type": "string",
+                            "enum": [
+                                "a", "b", "c", "d", "e", "f", "g", "h", "q", "r", "s", "w", "x", "y", "z",
+                                "i", "j", "k", "l", "m", "n", "o", "p", "t", "u", "v",
+                                "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "space", "enter",
+                                "escape", "backspace", "tab", "caps_lock", "shift", "ctrl", "alt",
+                                "minus", "equal", "left_bracket", "right_bracket", "backslash", "semicolon",
+                                "apostrophe", "grave", "comma", "period", "slash", "up", "down", "left",
+                                "right",
+                                "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12",
+                            ],
+                        },
+                        "duration_ms": {"type": "integer", "minimum": 20, "maximum": 250},
+                        "x_norm": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 1000,
+                            "description": "Horizontal position within the selected game screenshot.",
+                        },
+                        "y_norm": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 1000,
+                            "description": "Vertical position within the selected game screenshot.",
+                        },
+                        "button": {"type": "string", "enum": ["left", "right", "middle"]},
+                    },
+                    "required": ["kind"],
+                    "additionalProperties": False,
+                },
+                handler=_game_action,
+            )
+        )
 
     if ctx.web_enabled:
 

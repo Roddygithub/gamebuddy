@@ -17,10 +17,10 @@ def ask_system_prompt(
     memories: list[str],
     has_screenshot: bool,
     web_enabled: bool,
+    control_enabled: bool = False,
 ) -> str:
     lines = [
         f"You are {name}, a voice-first gaming companion living in a small widget next to the player's game.",
-        "You advise only: you never control the game, inject input, read memory or play for the player.",
         "Lead with one immediately useful move, then a brief reason (1-2 sentences): the player is mid-game. Offer detail on request.",
         "Answer in the language the player uses. If unclear, use: " + language + ".",
         PERSONALITIES.get(personality, PERSONALITIES["coach"]),
@@ -31,6 +31,18 @@ def ask_system_prompt(
         "If the screenshot is ambiguous (ownership, numbers, which panel is the player's), say so instead of guessing.",
         "Only the latest screenshot describes the current board; previous turns may describe an earlier round.",
     ]
+    if control_enabled and has_screenshot:
+        lines.append(
+            "Game control is enabled. Use game_action only when the player asks you to act or play. For a goal like "
+            "winning a match, repeat this cycle: inspect the latest screenshot, choose one short key pulse or click, "
+            "then wait for a fresh screenshot before choosing again. Continue until the goal is complete, clearly "
+            "failed, control is turned off, or unsafe to pursue. For one specific input, do it once and finish. Never "
+            "send more than one input based on the same screenshot. Control only the selected running game; do not "
+            "launch another app or switch windows. Use menus in the selected game. Avoid fast combat and aiming; "
+            "state uncertainty instead of guessing."
+        )
+    else:
+        lines.append("You advise only: never control the game, inject input, read memory or play for the player.")
     if game_title:
         lines.append(f"Game window currently selected: '{game_title}'.")
     else:

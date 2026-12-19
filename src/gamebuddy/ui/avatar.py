@@ -29,6 +29,7 @@ STATUS_TO_STATE = {
     "hands_free_on": "listening",
     "transcribing": "thinking",
     "thinking": "thinking",
+    "acting": "thinking",
     "searching": "thinking",
     "speaking": "speaking",
 }

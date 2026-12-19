@@ -139,6 +139,7 @@ class BuddyWidget(QWidget):
     ptt_released = Signal()
     toggle_hands_free = Signal()
     toggle_coach = Signal()
+    toggle_control = Signal()
     pick_window = Signal()
     open_settings = Signal()
     unpin_requested = Signal()
@@ -238,12 +239,14 @@ class BuddyWidget(QWidget):
         self.btn_window = self._tool("🎯", tr("pick_window"), self.pick_window.emit)
         self.btn_ear = self._tool("👂", tr("hands_free_on"), self.toggle_hands_free.emit, checkable=True)
         self.btn_coach = self._tool("🧠", tr("coach_on"), self.toggle_coach.emit, checkable=True)
+        self.btn_control = self._tool("🎮", tr("control_enable"), self.toggle_control.emit, checkable=True)
         self.btn_compact = self._tool("▾", tr("compact"), self.toggle_compact)
         self.btn_menu = self._tool("⋯", tr("settings"), self._show_menu)
         for b in (
             self.btn_window,
             self.btn_ear,
             self.btn_coach,
+            self.btn_control,
             self.btn_compact,
             self.btn_menu,
         ):
@@ -463,13 +466,20 @@ class BuddyWidget(QWidget):
         color = {
             "listening": "#ef4444",
             "thinking": "#f59e0b",
+            "acting": "#f59e0b",
             "speaking": "#8b5cf6",
             "searching": "#f59e0b",
         }.get(key, "#22c55e")
         self.status.setStyleSheet(f"color: {color};" if key != "ready" else "")
         self.avatar.set_status(key)
         self.orb_avatar.set_status(key)
-        if self._mode == "orb" and key in ("listening", "transcribing", "thinking", "searching"):
+        if self._mode == "orb" and key in (
+            "listening",
+            "transcribing",
+            "thinking",
+            "searching",
+            "acting",
+        ):
             self.set_caption(self.tr(key), fade=False)
 
     def talk_hint(self) -> str:
@@ -497,6 +507,10 @@ class BuddyWidget(QWidget):
     def set_coach(self, on: bool) -> None:
         self.btn_coach.setChecked(on)
         self.btn_coach.setToolTip(self.tr("coach_off" if on else "coach_on"))
+
+    def set_control(self, on: bool) -> None:
+        self.btn_control.setChecked(on)
+        self.btn_control.setToolTip(self.tr("control_disable" if on else "control_enable"))
 
     def set_recording(self, on: bool) -> None:
         self.mic.setDown(on)

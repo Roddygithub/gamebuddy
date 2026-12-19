@@ -96,6 +96,12 @@ class CaptureConfig:
 
 
 @dataclass
+class GameControlConfig:
+    max_actions_per_task: int = 120
+    max_task_duration_s: int = 900
+
+
+@dataclass
 class CoachConfig:
     enabled: bool = False
     interval_s: float = 4.0
@@ -128,6 +134,7 @@ class Config:
     speech: SpeechConfig = field(default_factory=SpeechConfig)
     audio: AudioConfig = field(default_factory=AudioConfig)
     capture: CaptureConfig = field(default_factory=CaptureConfig)
+    game_control: GameControlConfig = field(default_factory=GameControlConfig)
     coach: CoachConfig = field(default_factory=CoachConfig)
     ui: UIConfig = field(default_factory=UIConfig)
 

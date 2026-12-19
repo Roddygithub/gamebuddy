@@ -25,8 +25,11 @@ def ink_on(hex_color: str) -> str:
     return "#101418" if (0.299 * r + 0.587 * g + 0.114 * b) > 160 else "#ffffff"
 
 
-# `omarchy theme set` swaps this directory, so watching it follows the theme.
-THEME_DIR = Path.home() / ".config" / "omarchy" / "current" / "theme"
+# `omarchy theme set` replaces this staged directory and updates the generation
+# file beside it. Omarchy keeps runtime state under ~/.local/state, not config.
+OMARCHY_CURRENT_DIR = Path.home() / ".local" / "state" / "omarchy" / "current"
+THEME_DIR = OMARCHY_CURRENT_DIR / "theme"
+THEME_GENERATION_FILE = OMARCHY_CURRENT_DIR / "theme.generation"
 
 
 def theme_file() -> Path:
@@ -58,9 +61,19 @@ def omarchy_colors() -> dict[str, str]:
         if "foreground" in found:
             colors["text"] = found["foreground"]
         if "color0" in found:
-            colors["panel"] = colors["panel2"] = colors["user"] = found["color0"]
-        if "color8" in found:
-            colors["muted"] = found["color8"]
+            colors["panel"] = colors["user"] = found["color0"]
+        elif "dark_background" in found:
+            colors["panel"] = found["dark_background"]
+        if "color8" in found or "muted" in found:
+            colors["muted"] = found.get("color8", found.get("muted", colors["muted"]))
+        if "lighter_background" in found:
+            colors["panel2"] = found["lighter_background"]
+            if "color0" not in found:
+                colors["user"] = found["lighter_background"]
+        elif "color0" in found:
+            colors["panel2"] = found["color0"]
+        if "color0" in found:
+            colors["user"] = found["color0"]
         accent = next((found[k] for k in ("accent", "color4", "blue", "magenta", "cyan") if k in found), "")
         if accent:
             colors["accent"] = accent
@@ -120,7 +133,9 @@ def stylesheet(c: dict[str, str], font_size: int = 13, opacity: float = 0.94) ->
     QListWidget {{ background: {c["panel"]}; border-radius: 8px; }}
     QListWidget::item {{ padding: 6px; }}
     QListWidget::item:selected {{ background: {c["accent"]}; color: {ink}; }}
-    QDialog, QWizard {{ background: {c["bg"]}; }}
+    QDialog, QWizard {{ background: {c["bg"]}; color: {c["text"]}; }}
+    QWizardPage {{ background: {c["bg"]}; color: {c["text"]}; }}
+    QWizard QLabel, QWizardPage QLabel {{ background: transparent; color: {c["text"]}; }}
     QMenu {{ background: {c["panel"]}; border: 1px solid rgba(255,255,255,0.08); }}
     QMenu::item:selected {{ background: {c["accent"]}; color: {ink}; }}
     """

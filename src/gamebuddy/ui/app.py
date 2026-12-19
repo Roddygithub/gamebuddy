@@ -7,13 +7,14 @@ import os
 import sys
 import threading
 import time
+from collections.abc import Callable
 from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QFileSystemWatcher, QObject, Qt, QThreadPool, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QGuiApplication, QIcon
-from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
+from PySide6.QtWidgets import QApplication, QMessageBox, QMenu, QSystemTrayIcon
 
 from gamebuddy import APP_ID
 from gamebuddy.capture import (
@@ -31,6 +32,7 @@ from gamebuddy.capture.base import overlay_mask
 from gamebuddy.coach import CoachPipeline
 from gamebuddy.coach.gate import Observation
 from gamebuddy.config import Config, load_config, save_config
+from gamebuddy.control import GameControlError, GameInputController
 from gamebuddy.i18n import Translator, is_rtl
 from gamebuddy.ipc import IPCServer
 from gamebuddy.kin import Kin, KinCallbacks
@@ -38,7 +40,13 @@ from gamebuddy.llm import make_provider
 from gamebuddy.llm.router import ProviderError, coach_model
 from gamebuddy.memory import Store
 from gamebuddy.ui.bridge import Bridge
-from gamebuddy.ui.theme import THEME_DIR, omarchy_colors, stylesheet, theme_file
+from gamebuddy.ui.theme import (
+    OMARCHY_CURRENT_DIR,
+    THEME_GENERATION_FILE,
+    omarchy_colors,
+    stylesheet,
+    theme_file,
+)
 from gamebuddy.ui.widget import BuddyWidget
 
 log = logging.getLogger(__name__)
@@ -81,6 +89,10 @@ class GameBuddyApp(QObject):
         self._coach_enabled = False
         self._coach_generation = 0
         self._coach_lock = threading.Lock()
+        self._control_active = threading.Event()
+        self._control_generation = 0
+        self._control_lock = threading.Lock()
+        self._game_input = GameInputController()
         self.ipc: IPCServer | None = None
         self.tray: QSystemTrayIcon | None = None
         self._speaking = threading.Event()
@@ -138,17 +150,22 @@ class GameBuddyApp(QObject):
         self._theme_timer.setInterval(250)  # theme set writes several files in a row
         self._theme_timer.timeout.connect(self._on_theme_changed)
         self._theme_watcher = QFileSystemWatcher(self)
-        for path in (str(THEME_DIR.parent), str(theme_file())):
+        for path in (
+            str(OMARCHY_CURRENT_DIR),
+            str(theme_file()),
+            str(THEME_GENERATION_FILE),
+        ):
             if Path(path).exists():
                 self._theme_watcher.addPath(path)
         self._theme_watcher.directoryChanged.connect(lambda _p: self._theme_timer.start())
         self._theme_watcher.fileChanged.connect(lambda _p: self._theme_timer.start())
 
     def _on_theme_changed(self) -> None:
-        path = str(theme_file())
-        # QFileSystemWatcher drops unwatched files; the swapped symlink is a new one.
-        if Path(path).is_file() and path not in self._theme_watcher.files():
-            self._theme_watcher.addPath(path)
+        # Omarchy replaces the theme directory and bumps theme.generation.
+        # QFileSystemWatcher drops file watches when that directory is swapped.
+        for path in (str(theme_file()), str(THEME_GENERATION_FILE)):
+            if Path(path).is_file() and path not in self._theme_watcher.files():
+                self._theme_watcher.addPath(path)
         self._apply_theme()
 
     def _apply_window_flags(self) -> None:
@@ -165,6 +182,7 @@ class GameBuddyApp(QObject):
         w.ptt_released.connect(self.ptt_stop)
         w.toggle_hands_free.connect(self.toggle_hands_free)
         w.toggle_coach.connect(self.toggle_coach)
+        w.toggle_control.connect(self.toggle_control)
         w.pick_window.connect(self.pick_window)
         w.open_settings.connect(self.open_settings)
         w.unpin_requested.connect(self.unpin)
@@ -176,6 +194,7 @@ class GameBuddyApp(QObject):
         b.user_text.connect(w.add_user)
         b.text_delta.connect(w.stream_delta)
         b.reply_done.connect(self._on_reply_done)
+        b.tool.connect(lambda name: w.set_status("acting") if name == "game_action" else None)
         b.pin.connect(w.show_pin)
         b.unpin.connect(w.clear_pin)
         b.error.connect(self._on_error)
@@ -198,6 +217,11 @@ class GameBuddyApp(QObject):
             on_memory=b.memory.emit,
             on_error=b.error.emit,
             on_tool=lambda name, _args: b.tool.emit(name),
+            on_game_action=self._perform_game_action,
+            capture_fresh=lambda: self.capture_game(fresh=True),
+            control_enabled=self._control_active.is_set,
+            control_generation=self._get_control_generation,
+            disable_control=self._disable_control_from_worker,
         )
 
     # ---- lifecycle -----------------------------------------------------------
@@ -276,6 +300,7 @@ class GameBuddyApp(QObject):
     def quit(self) -> None:
         self.set_hands_free(False)
         self.set_coach(False)
+        self.set_control(False)
         if self.ipc:
             self.ipc.stop()
         save_config(self.cfg)
@@ -423,6 +448,8 @@ class GameBuddyApp(QObject):
             self.select_window(window)
 
     def select_window(self, window: WindowInfo | None) -> None:
+        if self._control_active.is_set():
+            self.set_control(False)
         with self._shot_lock:
             self.window = window
             self._window_generation += 1
@@ -582,6 +609,7 @@ class GameBuddyApp(QObject):
             self._window_generation += 1
             generation = self._window_generation
             self._shot = None
+        self.set_control(False)
         self._cancel_coach_speech(keep_capture_generation=generation)
         self.kin.game_title = ""
         self.widget.set_window_title(None)
@@ -848,6 +876,108 @@ class GameBuddyApp(QObject):
             enabled = self._coach_enabled
         self.set_coach(not enabled)
 
+    # ---- game control -------------------------------------------------------
+    def toggle_control(self) -> None:
+        self.set_control(not self._control_active.is_set())
+
+    def set_control(self, on: bool) -> None:
+        if on:
+            if self._control_active.is_set():
+                self.widget.set_control(True)
+                return
+            if not self.widget.isVisible():
+                self.widget.show()
+                self.widget.raise_()
+                self.widget.activateWindow()
+            if self.window is None:
+                self.widget.add_error(self.tr("control_needs_game"))
+                self.widget.set_control(False)
+                return
+            try:
+                self._game_input.check_ready(self.backend)
+            except GameControlError as exc:
+                self.widget.add_error(self.tr("control_unavailable", error=str(exc)))
+                self.widget.set_control(False)
+                return
+            if not self.cfg.capture.attach_screenshot:
+                self.widget.add_error(self.tr("control_needs_vision"))
+                self.widget.set_control(False)
+                return
+            try:
+                if not self.kin.provider.supports_vision():
+                    self.widget.add_error(self.tr("control_needs_vision"))
+                    self.widget.set_control(False)
+                    return
+            except Exception as exc:  # noqa: BLE001 — provider configuration can be incomplete
+                self.widget.add_error(self.tr("control_unavailable", error=str(exc)))
+                self.widget.set_control(False)
+                return
+            answer = QMessageBox.question(
+                self.widget,
+                self.tr("control_title"),
+                self.tr("control_confirm"),
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            if answer != QMessageBox.Yes:
+                self.widget.set_control(False)
+                return
+            with self._control_lock:
+                self._control_generation += 1
+                self._control_active.set()
+            self.widget.set_control(True)
+            self.widget.set_status("control_on")
+            QTimer.singleShot(
+                1800,
+                lambda: self.widget.set_status("ready") if self._control_active.is_set() else None,
+            )
+            return
+
+        with self._control_lock:
+            was_active = self._control_active.is_set()
+            self._control_active.clear()
+            if was_active:
+                self._control_generation += 1
+        self.widget.set_control(False)
+        if was_active:
+            self.widget.set_status("control_off")
+            QTimer.singleShot(
+                1500,
+                lambda: self.widget.set_status("ready") if not self._control_active.is_set() else None,
+            )
+
+    def _perform_game_action(
+        self, action: dict[str, Any], session_current: Callable[[], bool]
+    ) -> str:
+        if not session_current():
+            raise GameControlError("Game control was turned off.")
+        selected = self.window
+        if selected is None:
+            raise GameControlError("No game window is selected.")
+        try:
+            return self._game_input.perform(
+                action,
+                self.backend,
+                selected,
+                lambda: self._control_active.is_set() and session_current(),
+            )
+        except Exception as exc:
+            if session_current():
+                self._disable_control_from_worker(str(exc))
+            raise
+
+    def _disable_control_from_worker(self, reason: str) -> None:
+        with self._control_lock:
+            was_active = self._control_active.is_set()
+            self._control_active.clear()
+            if was_active:
+                self._control_generation += 1
+        self.bridge.command.emit({"cmd": "control", "action": "off", "reason": reason})
+
+    def _get_control_generation(self) -> int:
+        with self._control_lock:
+            return self._control_generation
+
     def set_coach(self, on: bool) -> None:
         if on:
             if self.coach is None:
@@ -1010,6 +1140,8 @@ class GameBuddyApp(QObject):
             "hands_free": bool(self.listener and self.listener.active),
             "dropped_utterances": self.listener.dropped if self.listener else 0,
             "coach": coach_enabled,
+            "control": self._control_active.is_set(),
+            "autoplay": self.kin.autoplay_active,
             "coach_turn": dict(self.coach.metrics["last_turn"]) if self.coach else {},
             "busy": self.kin.busy,
             "backend": self.backend.name,
@@ -1076,6 +1208,10 @@ class GameBuddyApp(QObject):
             )
         elif cmd == "coach":
             self.set_coach(action == "on" if action in ("on", "off") else not self._coach_enabled)
+        elif cmd == "control":
+            self.set_control(action == "on" if action in ("on", "off") else not self._control_active.is_set())
+            if action == "off" and req.get("reason"):
+                self.widget.add_error(str(req["reason"]))
         elif cmd == "select_window":
             if not self.select_window_by_id(str(req.get("id", ""))):
                 self.pick_window()
