@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QFileSystemWatcher, QObject, Qt, QThreadPool, QTimer
-from PySide6.QtGui import QAction, QActionGroup, QGuiApplication, QIcon
+from PySide6.QtGui import QAction, QActionGroup, QColor, QGuiApplication, QIcon, QPalette
 from PySide6.QtWidgets import QApplication, QMessageBox, QMenu, QSystemTrayIcon
 
 from gamebuddy import APP_ID
@@ -44,6 +44,7 @@ from gamebuddy.ui.theme import (
     OMARCHY_CURRENT_DIR,
     THEME_GENERATION_FILE,
     omarchy_colors,
+    ink_on,
     stylesheet,
     theme_file,
 )
@@ -134,6 +135,25 @@ class GameBuddyApp(QObject):
         colors = omarchy_colors()
         app = QApplication.instance()
         if app:
+            palette = QPalette()
+            for role, value in (
+                (QPalette.Window, colors["bg"]),
+                (QPalette.WindowText, colors["text"]),
+                (QPalette.Base, colors["panel2"]),
+                (QPalette.AlternateBase, colors["panel"]),
+                (QPalette.Text, colors["text"]),
+                (QPalette.Button, colors["panel2"]),
+                (QPalette.ButtonText, colors["text"]),
+                (QPalette.Highlight, colors["accent"]),
+                (QPalette.HighlightedText, ink_on(colors["accent"])),
+                (QPalette.ToolTipBase, colors["panel2"]),
+                (QPalette.ToolTipText, colors["text"]),
+            ):
+                palette.setColor(role, QColor(value))
+            palette.setColor(QPalette.Disabled, QPalette.Text, QColor(colors["muted"]))
+            palette.setColor(QPalette.Disabled, QPalette.WindowText, QColor(colors["muted"]))
+            palette.setColor(QPalette.Disabled, QPalette.ButtonText, QColor(colors["muted"]))
+            app.setPalette(palette)
             app.setStyleSheet(stylesheet(colors, self.cfg.ui.font_size, self.cfg.ui.opacity))
         self.widget.set_theme_colors(colors)
 

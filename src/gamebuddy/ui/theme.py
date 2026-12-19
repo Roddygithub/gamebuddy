@@ -130,6 +130,11 @@ def stylesheet(c: dict[str, str], font_size: int = 13, opacity: float = 0.94) ->
     QProgressBar {{ background: {c["panel2"]}; border: none; border-radius: 2px; height: 4px; }}
     QProgressBar::chunk {{ background: {c["accent2"]}; border-radius: 2px; }}
     QComboBox, QSpinBox, QDoubleSpinBox {{ background: {c["panel2"]}; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 4px 8px; }}
+    QComboBox QAbstractItemView {{ background: {c["panel2"]}; color: {c["text"]}; selection-background-color: {c["accent"]}; selection-color: {ink}; outline: 0; }}
+    QAbstractItemView {{ background: {c["panel"]}; color: {c["text"]}; selection-background-color: {c["accent"]}; selection-color: {ink}; }}
+    QTabWidget::pane {{ background: {c["bg"]}; border: 1px solid {c["panel2"]}; }}
+    QTabBar::tab {{ background: {c["panel2"]}; color: {c["text"]}; padding: 6px 10px; }}
+    QTabBar::tab:selected {{ background: {c["accent"]}; color: {ink}; }}
     QListWidget {{ background: {c["panel"]}; border-radius: 8px; }}
     QListWidget::item {{ padding: 6px; }}
     QListWidget::item:selected {{ background: {c["accent"]}; color: {ink}; }}
