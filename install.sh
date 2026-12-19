@@ -128,9 +128,22 @@ else
   fi
   warn "GAMEBUDDY_ALLOW_UNLOCKED=1: resolving from pyproject.toml without the lock"
 fi
+VENV_PYTHON="$python_version"
+if [ "$use_lock" = yes ]; then VENV_PYTHON="$LOCK_PYTHON"; fi
+# A venv can survive a system Python upgrade, so verify its interpreter too.
+venv_python_version=""
+if [ -x "$VENV/bin/python" ]; then
+  venv_python_version=$("$VENV/bin/python" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null || true)
+fi
+if [ "$venv_python_version" != "$VENV_PYTHON" ]; then
+  if [ -e "$VENV" ]; then
+    say "recreating venv with Python $VENV_PYTHON (found ${venv_python_version:-invalid environment})"
+    rm -rf "$VENV"
+  fi
+fi
 if command -v uv >/dev/null && uv --version >/dev/null 2>&1; then
   say "preparing venv with uv"
-  if [ ! -x "$VENV/bin/python" ]; then uv venv --quiet "$VENV"; fi
+  if [ ! -x "$VENV/bin/python" ]; then uv venv --quiet --python "$VENV_PYTHON" "$VENV"; fi
   if [ "$use_lock" = yes ]; then
     uv pip install --quiet --python "$VENV/bin/python" --require-hashes -r "$LOCK"
     build_flags=()
