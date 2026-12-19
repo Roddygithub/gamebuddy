@@ -91,6 +91,7 @@ def omarchy_colors() -> dict[str, str]:
 def stylesheet(c: dict[str, str], font_size: int = 13, opacity: float = 0.94) -> str:
     alpha = int(max(0.3, min(1.0, opacity)) * 255)
     ink = ink_on(c["accent"])
+    outline = _mix(c["panel2"], c["text"], 0.42)
     bg = c["bg"].lstrip("#")
     r, g, b = int(bg[0:2], 16), int(bg[2:4], 16), int(bg[4:6], 16)
     return f"""
@@ -119,6 +120,7 @@ def stylesheet(c: dict[str, str], font_size: int = 13, opacity: float = 0.94) ->
     QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
     QLineEdit {{ background: {c["panel2"]}; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 8px 10px; }}
     QLineEdit:focus {{ border-color: {c["accent"]}; }}
+    QCheckBox::indicator:unchecked {{ background: {c["panel2"]}; border: 1px solid {outline}; border-radius: 2px; }}
     QToolButton {{ background: transparent; border: none; border-radius: 8px; padding: 4px 6px; color: {c["muted"]}; }}
     QToolButton:hover {{ background: rgba(255,255,255,0.08); color: {c["text"]}; }}
     QToolButton:checked {{ color: {c["accent"]}; background: rgba(255,255,255,0.08); }}
@@ -133,6 +135,7 @@ def stylesheet(c: dict[str, str], font_size: int = 13, opacity: float = 0.94) ->
     QComboBox QAbstractItemView {{ background: {c["panel2"]}; color: {c["text"]}; selection-background-color: {c["accent"]}; selection-color: {ink}; outline: 0; }}
     QAbstractItemView {{ background: {c["panel"]}; color: {c["text"]}; selection-background-color: {c["accent"]}; selection-color: {ink}; }}
     QTabWidget::pane {{ background: {c["bg"]}; border: 1px solid {c["panel2"]}; }}
+    QWidget[settingsPage="true"] {{ background-color: {c["bg"]}; }}
     QTabBar::tab {{ background: {c["panel2"]}; color: {c["text"]}; padding: 6px 10px; }}
     QTabBar::tab:selected {{ background: {c["accent"]}; color: {ink}; }}
     QListWidget {{ background: {c["panel"]}; border-radius: 8px; }}

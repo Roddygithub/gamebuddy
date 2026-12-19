@@ -142,6 +142,7 @@ class GameBuddyApp(QObject):
                 (QPalette.Base, colors["panel2"]),
                 (QPalette.AlternateBase, colors["panel"]),
                 (QPalette.Text, colors["text"]),
+                (QPalette.PlaceholderText, colors["text"]),
                 (QPalette.Button, colors["panel2"]),
                 (QPalette.ButtonText, colors["text"]),
                 (QPalette.Highlight, colors["accent"]),
@@ -1252,6 +1253,8 @@ def run_app(argv: list[str] | None = None) -> int:
 
     QGuiApplication.setDesktopFileName(APP_ID)
     app = QApplication(argv or sys.argv)
+    # Keep Qt's native controls on the same palette as our styled widgets.
+    app.setStyle("Fusion")
     app.setApplicationName(APP_ID)
     app.setApplicationDisplayName("GameBuddy")
     app.setQuitOnLastWindowClosed(False)

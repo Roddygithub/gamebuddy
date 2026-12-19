@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -213,6 +214,11 @@ class SettingsDialog(QDialog):
         f.addRow("Cooldown (s)", self.coach_cooldown)
         f.addRow("Speak advice", self.coach_speak)
         tabs.addTab(coach, "Coach")
+
+        for index in range(tabs.count()):
+            page = tabs.widget(index)
+            page.setProperty("settingsPage", True)
+            page.setAttribute(Qt.WA_StyledBackground)
 
         buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         buttons.accepted.connect(self._save)
