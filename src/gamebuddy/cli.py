@@ -40,6 +40,9 @@ windowrule = match:class ^(gamebuddy)$, match:initial_title ^(GameBuddy)$, no_in
 HYPR_RULES_LUA = """-- GameBuddy — floating, pinned overlay (Hyprland >= 0.55, Lua config)
 hl.window_rule({{ match = {{ class = "^(gamebuddy)$", initial_title = "^(GameBuddy)$" }}, float = true, pin = true,
   size = "{w} {h}", move = "100%-{wplus} 60", border_size = 0, no_shadow = true, no_initial_focus = true }})
+if hl.plugin and hl.plugin.hyprbars then
+  hl.window_rule({{ match = {{ class = "^(gamebuddy)$", initial_title = "^(GameBuddy)$" }}, ["hyprbars:no_bar"] = true }})
+end
 """
 SWAY_RULES = """# GameBuddy — floating, sticky overlay (sway)
 for_window [app_id="gamebuddy" title="^GameBuddy$"] floating enable, sticky enable, border none, resize set {w} {h}
