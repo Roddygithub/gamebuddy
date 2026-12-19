@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QTimer, Qt
 from PySide6.QtWidgets import (
     QComboBox,
     QFormLayout,
@@ -53,6 +53,11 @@ class OnboardingWizard(QWizard):
         self.addPage(self._page_mic())
         self.addPage(self._page_window())
         self.addPage(self._page_done())
+        for page_id in self.pageIds():
+            page = self.page(page_id)
+            if page is not None:
+                page.setAttribute(Qt.WA_StyledBackground, True)
+                page.setAutoFillBackground(True)
 
     # ---- pages -------------------------------------------------------------
     def _page_language(self) -> QWizardPage:

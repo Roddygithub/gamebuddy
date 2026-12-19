@@ -135,6 +135,7 @@ def stylesheet(c: dict[str, str], font_size: int = 13, opacity: float = 0.94) ->
     QListWidget::item:selected {{ background: {c["accent"]}; color: {ink}; }}
     QDialog, QWizard {{ background: {c["bg"]}; color: {c["text"]}; }}
     QWizardPage {{ background: {c["bg"]}; color: {c["text"]}; }}
+    QWizard > * > QFrame {{ background: {c["bg"]}; color: {c["text"]}; }}
     QWizard QLabel, QWizardPage QLabel {{ background: transparent; color: {c["text"]}; }}
     QMenu {{ background: {c["panel"]}; border: 1px solid rgba(255,255,255,0.08); }}
     QMenu::item:selected {{ background: {c["accent"]}; color: {ink}; }}
